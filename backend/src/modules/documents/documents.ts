@@ -138,14 +138,12 @@ async function updateDocument(req: import("express").Request, res: import("expre
     }
 
     const update = await prisma.document.updateMany({
-      where: { id, userId: req.user!.id, OR: [
-        { status: { in: ["pending", "processed", "failed"] } },
-        { status: "processing", updatedAt: { lt: new Date(Date.now() - 30 * 60_000) } }
-      ] },
+      where: { id, userId: req.user!.id, status: { in: ["pending", "processed", "failed"] } },
       data: {
         ...(titleInput === undefined ? {} : { title: titleInput }),
         ...(newFilePath === undefined ? {} : { file: newFilePath, fileType: "pdf" }),
-        status: "pending"
+        status: "pending",
+        processingToken: null
       }
     });
     if (update.count === 0) {
@@ -167,7 +165,7 @@ async function updateDocument(req: import("express").Request, res: import("expre
     } catch (error) {
       const rollback = await prisma.document.updateMany({
         where: { id, status: "pending" },
-        data: { title: existing.title, file: existing.file, fileType: existing.fileType, status: existing.status }
+        data: { title: existing.title, file: existing.file, fileType: existing.fileType, status: existing.status, processingToken: null }
       }).catch(() => ({ count: 0 }));
       // An already queued worker may have claimed the new file before the queue call failed.
       if (rollback.count === 0 && req.file) preserveUploadedFile = true;
@@ -199,11 +197,8 @@ documentsRouter.put("/:id/", upload.single("file"), async (req, res) => {
 documentsRouter.delete("/:id/", async (req, res) => {
   const id = parseId(req.params.id);
   const claim = await prisma.document.updateMany({
-    where: { id, userId: req.user!.id, OR: [
-        { status: { in: ["pending", "processed", "failed"] } },
-        { status: "processing", updatedAt: { lt: new Date(Date.now() - 30 * 60_000) } }
-      ] },
-    data: { status: "deleting" }
+    where: { id, userId: req.user!.id, status: { in: ["pending", "processed", "failed"] } },
+    data: { status: "deleting", processingToken: null }
   });
   if (claim.count === 0) {
     const exists = await prisma.document.findFirst({ where: { id, userId: req.user!.id }, select: { id: true } });
@@ -222,7 +217,7 @@ documentsRouter.delete("/:id/", async (req, res) => {
   } catch (error) {
     await prisma.document.updateMany({
       where: { id, status: "deleting" },
-      data: { status: doc.status }
+      data: { status: doc.status, processingToken: doc.processingToken }
     }).catch(() => undefined);
     throw error;
   }

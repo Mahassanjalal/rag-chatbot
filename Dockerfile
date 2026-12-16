@@ -3,7 +3,7 @@ WORKDIR /app/backend
 COPY backend/package*.json ./
 RUN npm install --no-audit --no-fund --legacy-peer-deps
 COPY backend/ ./
-RUN npx prisma generate && npm run build && npm prune --omit=dev
+RUN DATABASE_URL="postgresql://build:build@127.0.0.1:5432/build?schema=public" npx prisma generate && npm run build && npm prune --omit=dev
 COPY frontend/ /app/frontend/
 RUN mkdir -p /app/backend/storage
 ENV NODE_ENV=production

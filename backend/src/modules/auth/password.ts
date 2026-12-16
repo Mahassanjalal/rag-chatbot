@@ -2,7 +2,7 @@ import { createHash, pbkdf2Sync, timingSafeEqual } from "node:crypto";
 import bcrypt from "bcryptjs";
 
 // Django PBKDF2 hashes remain verifiable during cutover; successful legacy logins are upgraded.
-export async function verifyAndUpgradePassword(userId: number, stored: string, candidate: string,
+export async function verifyAndUpgradePassword(stored: string, candidate: string,
   save: (hash: string) => Promise<void>): Promise<boolean> {
   if (stored.startsWith("pbkdf2_sha256$")) {
     const [, iterations, salt, expected] = stored.split("$");

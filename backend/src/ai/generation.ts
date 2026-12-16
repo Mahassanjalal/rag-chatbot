@@ -17,7 +17,7 @@ export async function generateAnswer(question: string, userId: number) {
     distance: distances[index] ?? 2
   })).filter(item => item.content && item.distance <= env.RETRIEVAL_MAX_DISTANCE);
 
-  if (!chunks.length) return { answer: "I could not find relevant information in your documents.", sources: [] };
+  if (!chunks.length) return { answer: "I could not find relevant information in your documents.", sources: [], retrievedContext: "" };
   if (!ai) throw new AppError("Gemini API key is not configured.", 503, "AI_NOT_CONFIGURED");
 
   const context = chunks.map((chunk, i) =>
@@ -34,7 +34,8 @@ export async function generateAnswer(question: string, userId: number) {
         page: Number(chunk.metadata.page),
         chunk_index: Number(chunk.metadata.chunk_index),
         distance: chunk.distance
-      }))
+      })),
+      retrievedContext: chunks.map(chunk => chunk.content).join("\\n\\n")
     };
   } catch (error) {
     console.error("Gemini request failed", error);

@@ -699,7 +699,7 @@ function addAIMessage(
                 <ul>
                     ${sources.map(source => `
                         <li>
-                            📄 Document #${source.document_id}
+                            📄 ${escapeHTML(source.document_title || ("Document #" + source.document_id))}
                             — Page ${source.page ?? "N/A"}
                             — Chunk ${source.chunk_index ?? "N/A"}
                         </li>

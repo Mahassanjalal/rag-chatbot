@@ -153,8 +153,9 @@ The initial Prisma migration is intentionally additive and idempotent:
 7. Copy existing media files to the Node upload volume while preserving each database row's relative `file` path. For a local Django `MEDIA_ROOT` directory, start the Compose stack with the staging database configured, then copy its contents into the shared upload volume:
    ```bash
    docker compose cp ./media/. api:/app/backend/storage/
+   docker compose exec -u root api chown -R node:node /app/backend/storage
    ```
-   This preserves paths such as `documents/report.pdf`. Confirm that every stored path resolves before switching traffic.
+   This preserves paths such as `documents/report.pdf` and grants the non-root API/worker user access. Confirm that every stored path resolves before switching traffic.
 8. Rebuild the vector index into the new `document_chunks_v2` collection. The repository includes a paginated reindex command:
    ```bash
    docker compose exec api npm run reindex:documents -- --dry-run

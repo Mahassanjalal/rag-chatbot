@@ -11,12 +11,12 @@ export const requireAuth: RequestHandler = async (req, _res, next) => {
     const token = scheme === "Token" ? header.slice(6).trim() : scheme === "Bearer" ? header.slice(7).trim() : "";
     if (!token) throw new AppError("Authentication credentials were not provided.", 401, "UNAUTHENTICATED");
 
-    // New Node sessions are JWTs. The Token scheme is retained for the existing frontend.
-    // During migration, a Token header may also contain an original DRF authtoken key.
     try {
       const payload = jwt.verify(token, env.JWT_SECRET) as jwt.JwtPayload;
-      const id = Number(payload.sub);
-      if (!Number.isSafeInteger(id)) throw new AppError("Invalid authentication token.", 401);
+      if (typeof payload.sub !== "string" || !/^\d+$/.test(payload.sub)) {
+        throw new AppError("Invalid authentication token.", 401);
+      }
+      const id = BigInt(payload.sub);
       const user = await prisma.user.findUnique({
         where: { id },
         select: { id: true, username: true, isActive: true }
@@ -26,8 +26,6 @@ export const requireAuth: RequestHandler = async (req, _res, next) => {
       return next();
     } catch (error) {
       if (scheme !== "Token" || error instanceof AppError) throw error;
-      // A DRF token is an opaque 40-character key, not a JWT. Resolve it only
-      // through the legacy token table and respect the related user's active flag.
       const legacy = await prisma.legacyToken.findUnique({
         where: { key: token },
         include: { user: { select: { id: true, username: true, isActive: true } } }

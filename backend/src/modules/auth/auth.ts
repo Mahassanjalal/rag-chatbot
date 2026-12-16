@@ -22,9 +22,9 @@ function issueToken(userId: bigint) { return jwt.sign({ sub: userId.toString() }
 
 authRouter.post("/register/", async (req, res) => {
   const input = registration.parse(req.body);
-  const existing = await prisma.user.findFirst({ where: { username: input.username } });
+  const existing = await prisma.user.findUnique({ where: { username: input.username } });
   if (existing) throw new AppError("Username already exists.", 409, "ACCOUNT_EXISTS");
-  let user;
+  let user: Awaited<ReturnType<typeof prisma.user.create>>;
   try {
     user = await prisma.user.create({
       data: { username: input.username, email: input.email, password: await bcrypt.hash(input.password, 12) }
@@ -44,7 +44,8 @@ authRouter.post("/login/", async (req, res) => {
   const user = await prisma.user.findUnique({ where: { username: input.username } });
   if (!user || !user.isActive) throw new AppError("Invalid username or password.", 401, "INVALID_CREDENTIALS");
   const valid = await verifyAndUpgradePassword(user.password, input.password, async hash => {
-    await prisma.user.update({ where: { id: user.id }, data: { password: hash } });
+    // Compare-and-swap prevents a concurrent password reset from being overwritten by this login upgrade.
+    await prisma.user.updateMany({ where: { id: user.id, password: user.password }, data: { password: hash } });
   });
   if (!valid) throw new AppError("Invalid username or password.", 401, "INVALID_CREDENTIALS");
   res.json({ message: "Login successful.", token: issueToken(user.id), user: publicUser(user) });

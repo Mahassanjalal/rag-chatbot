@@ -47,9 +47,9 @@ documentsRouter.get("/", async (req, res) => {
 });
 documentsRouter.post("/", upload.single("file"), async (req, res) => {
   if (!req.file) throw new AppError("A PDF file is required.", 400);
-  const title = z.string().min(1).max(200).parse(req.body.title ?? req.file.originalname);
   let createdDocumentId: bigint | undefined;
   try {
+    const title = z.string().min(1).max(200).parse(req.body.title ?? req.file.originalname);
     const bytes = await readFile(req.file.path);
     if (bytes.subarray(0, 5).toString() !== "%PDF-") throw new AppError("The uploaded file is not a valid PDF.", 400);
     const doc = await prisma.document.create({

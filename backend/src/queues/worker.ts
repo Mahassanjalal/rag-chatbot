@@ -1,5 +1,4 @@
 import { Worker } from "bullmq";
-import path from "node:path";
 import { readFile } from "node:fs/promises";
 import { redis } from "../config/redis.js";
 import { prisma } from "../config/prisma.js";
@@ -8,6 +7,7 @@ import { extractPdfPages } from "../ai/pdf.js";
 import { chunkText } from "../ai/chunker.js";
 import { embedText } from "../ai/embeddings.js";
 import { addVector, deleteDocumentVectors } from "../ai/vector-store.js";
+import { resolveUploadPath } from "../shared/upload-path.js";
 
 const worker = new Worker("document-processing", async job => {
   const rawId = String(job.data.documentId);
@@ -17,7 +17,7 @@ const worker = new Worker("document-processing", async job => {
   if (!doc) return;
   await prisma.document.update({ where: { id: documentId }, data: { status: "processing" } });
   try {
-    const bytes = await readFile(path.join(env.UPLOAD_DIR, path.basename(doc.file)));
+    const bytes = await readFile(resolveUploadPath(doc.file));
     const pages = await extractPdfPages(bytes);
     const staged: Array<{ content: string; page: number; index: number; embedding: number[] }> = [];
     let index = 0;

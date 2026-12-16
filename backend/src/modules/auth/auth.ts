@@ -6,6 +6,7 @@ import { prisma } from "../../config/prisma.js";
 import { env } from "../../config/env.js";
 import { AppError } from "../../shared/errors.js";
 import { verifyAndUpgradePassword } from "./password.js";
+import { requireAuth } from "../../middleware/auth.js";
 
 export const authRouter = Router();
 const credentials = z.object({ username: z.string().min(1).max(150), password: z.string().min(8).max(128) });
@@ -32,9 +33,16 @@ authRouter.post("/login/", async (req, res) => {
   res.json({ message: "Login successful.", token: issueToken(user.id), user: publicUser(user) });
 });
 
-authRouter.get("/me/", async (req, res) => {
+authRouter.get("/me/", requireAuth, async (req, res) => {
   const user = await prisma.user.findUnique({ where: { id: req.user!.id } });
   if (!user) throw new AppError("User not found.", 404);
   res.json(publicUser(user));
 });
-authRouter.post("/logout/", (_req, res) => res.json({ message: "Logout successful. Discard the bearer token on the client." }));
+authRouter.post("/logout/", requireAuth, async (req, res) => {
+  const header = req.header("authorization") ?? "";
+  if (header.startsWith("Token ")) {
+    const key = header.slice(6).trim();
+    await prisma.legacyToken.deleteMany({ where: { key, userId: req.user!.id } });
+  }
+  res.json({ message: "Logout successful. Discard the bearer token on the client." });
+});

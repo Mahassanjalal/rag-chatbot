@@ -95,7 +95,8 @@ documentsRouter.get("/:id/file/", async (req, res, next) => {
     throw new AppError("Stored document file was not found.", 404, "DOCUMENT_FILE_NOT_FOUND");
   }
 
-  const downloadName = `${doc.title.replace(/[^a-zA-Z0-9._-]+/g, "_")}.pdf`;
+  const baseName = doc.title.replace(/\.pdf$/i, "").replace(/[^a-zA-Z0-9._-]+/g, "_");
+  const downloadName = `${baseName}.pdf`;
   res.download(filePath, downloadName, error => {
     if (error && !res.headersSent) next(error);
   });

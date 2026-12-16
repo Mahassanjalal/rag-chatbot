@@ -15,7 +15,7 @@ function issueToken(userId: bigint) { return jwt.sign({ sub: userId.toString() }
 
 authRouter.post("/register/", async (req, res) => {
   const input = registration.parse(req.body);
-  const existing = await prisma.user.findFirst({ where: { OR: [{ username: input.username }, { email: input.email }] } });
+  const existing = await prisma.user.findFirst({ where: { username: input.username } });
   if (existing) throw new AppError("Username or email already exists.", 409, "ACCOUNT_EXISTS");
   const user = await prisma.user.create({ data: { username: input.username, email: input.email, password: await bcrypt.hash(input.password, 12) } });
   res.status(201).json({ message: "Registration successful.", token: issueToken(user.id), user: publicUser(user) });
@@ -25,7 +25,7 @@ authRouter.post("/login/", async (req, res) => {
   const input = credentials.parse(req.body);
   const user = await prisma.user.findUnique({ where: { username: input.username } });
   if (!user || !user.isActive) throw new AppError("Invalid username or password.", 401, "INVALID_CREDENTIALS");
-  const valid = await verifyAndUpgradePassword(Number(user.id), user.password, input.password, async hash => {
+  const valid = await verifyAndUpgradePassword(user.password, input.password, async hash => {
     await prisma.user.update({ where: { id: user.id }, data: { password: hash } });
   });
   if (!valid) throw new AppError("Invalid username or password.", 401, "INVALID_CREDENTIALS");

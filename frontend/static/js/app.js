@@ -246,7 +246,7 @@ async function loginUser() {
         if (!response.ok) {
 
             authMessage.textContent =
-                data.detail ||
+                data.error || data.detail ||
                 "Invalid username or password.";
 
             return;
@@ -604,7 +604,7 @@ async function sendQuestion() {
                 const error =
                     await response.json();
 
-                errorMessage = error.detail || errorMessage;
+                errorMessage = error.error || error.detail || errorMessage;
             } catch (error) {
                 console.error(error);
 

@@ -4,6 +4,7 @@ import { prisma } from "../../config/prisma.js";
 import { requireAuth } from "../../middleware/auth.js";
 import { generateAnswer } from "../../ai/generation.js";
 import { evaluateAnswer } from "../../ai/evaluation-metrics.js";
+import { evaluateRagQuality } from "../../ai/rag-evaluation.js";
 import { serializeId } from "../../shared/serialize-id.js";
 
 export const evaluationRouter = Router();
@@ -26,6 +27,7 @@ evaluationRouter.post("/", async (req, res) => {
   const retrievalHits = keywords.filter(word => normalizedContext.includes(word)).length;
   const retrievalScore = keywords.length ? retrievalHits / keywords.length : 0;
   const answerMetrics = evaluateAnswer(input.expected_answer, generated.answer);
+  const ragMetrics = await evaluateRagQuality(input.question, generated.answer, generated.retrievedContext);
 
   // Persist the case and result atomically; a failed result insert must not leave an orphan case.
   const persisted = await prisma.$transaction(async tx => {
@@ -45,7 +47,11 @@ evaluationRouter.post("/", async (req, res) => {
         keywordScore,
         retrievalScore,
         answerTokenF1: answerMetrics.answerTokenF1,
-        answerExactMatch: answerMetrics.answerExactMatch
+        answerExactMatch: answerMetrics.answerExactMatch,
+        faithfulness: ragMetrics.faithfulness,
+        contextRelevance: ragMetrics.contextRelevance,
+        answerRelevance: ragMetrics.answerRelevance,
+        evaluationMethod: ragMetrics.method
       }
     });
     return { testCase, result };
@@ -57,7 +63,11 @@ evaluationRouter.post("/", async (req, res) => {
       ...persisted.result,
       id: serializeId(persisted.result.id),
       evaluationCaseId: serializeId(persisted.result.evaluationCaseId),
-      answer_exact_match: persisted.result.answerExactMatch
+      answer_exact_match: persisted.result.answerExactMatch,
+      faithfulness: persisted.result.faithfulness,
+      context_relevance: persisted.result.contextRelevance,
+      answer_relevance: persisted.result.answerRelevance,
+      evaluation_method: ragMetrics.method
     }
   });
 });

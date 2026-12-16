@@ -7,11 +7,11 @@ A full-stack Retrieval-Augmented Generation (RAG) application. The API has been 
 - User registration, login and authenticated profile endpoints.
 - Backward-compatible authentication for existing Django REST Framework tokens and Django PBKDF2 password hashes.
 - PDF upload with file-size/type checks and asynchronous ingestion.
-- PDF page extraction, overlapping text chunking and embedding generation.
+- PDF text extraction with page-level OCR fallback for scanned pages, overlapping token-aware chunking and embedding generation.
 - Per-user vector retrieval through ChromaDB.
 - Grounded Gemini answers with page-aware source labels.
 - Chat history and deletion.
-- Basic retrieval/keyword evaluation endpoint.
+- Lexical and LLM-judged semantic RAG evaluation (faithfulness, context relevance and answer relevance).
 - PostgreSQL persistence, Redis/BullMQ workers and Docker Compose.
 - Liveness and dependency-readiness endpoints.
 
@@ -84,7 +84,7 @@ Start PostgreSQL, Redis and ChromaDB separately, then configure `backend/.env` w
 
 ```bash
 cd backend
-npm install --legacy-peer-deps
+npm ci --legacy-peer-deps
 npx prisma generate
 npx prisma migrate deploy
 npm run dev
@@ -105,6 +105,11 @@ npx prisma validate
 npx prisma generate
 npm run build
 npm test
+
+For service-backed integration coverage, start PostgreSQL, Redis and ChromaDB, apply migrations, then run:
+
+```bash
+RUN_INTEGRATION_TESTS=true RUN_VECTOR_INTEGRATION_TESTS=true RUN_WORKER_INTEGRATION_TESTS=true RUN_OCR_INTEGRATION_TESTS=true npm run test:integration
 ```
 
 ## API contract
@@ -133,7 +138,7 @@ Document upload uses multipart form data with a `file` field and optional `title
 - New clients may send `Authorization: Bearer <JWT>`.
 - The login/register response keeps the existing `token` property.
 - Existing Django PBKDF2-SHA256 hashes are verified on login and upgraded to bcrypt after successful authentication.
-- JWT logout is client-side/stateless: the client must discard the token. Immediate server-side revocation requires a future token/session table and revocation check.
+- New JWTs carry a unique token ID (`jti`). Logout persists that ID in PostgreSQL, and authenticated requests reject revoked tokens until expiry. Expired revocation records are periodically pruned. JWTs issued before this change do not contain a `jti`; they remain valid until expiry and can only be logged out client-side. Legacy Django REST Framework tokens continue to be deleted server-side on logout.
 
 ## PostgreSQL schema and migrations
 
@@ -190,11 +195,27 @@ PostgreSQL is the source of truth for document/chunk records; ChromaDB is a deri
 
 ## Known limitations
 
-- OCR is not implemented. Image-only/scanned PDFs fail with an explicit extraction error.
-- The evaluation endpoint reports keyword coverage, retrieval keyword coverage, normalized answer exact match and lexical token F1. Token F1 is not a semantic metric and this is not a complete RAGAS or DeepEval evaluation suite.
-- JWT logout is stateless as described above.
+- OCR requires Poppler and Tesseract plus the configured language pack. Docker installs English OCR support; non-Docker deployments must install the same system packages.
+- Ingestion now uses the embedding model's own Transformers.js tokenizer with configurable token chunk/overlap limits. This avoids word-count approximation, but model tokenizer behavior should still be verified against the deployed embedding model revision.
+- Semantic RAG evaluation uses the configured Gemini model as an LLM judge. Scores are estimates, not calibrated ground truth; benchmark sets and human review are still required. It is not a full RAGAS or DeepEval implementation.
+- JWTs issued before the `jti` rollout remain valid until their original expiry and cannot be retroactively revoked.
 - Existing document media paths must be copied and validated during migration.
 - Source references include document titles, document IDs, page numbers, chunk indexes and distances. Quoted evidence snippets are not currently returned to the frontend.
+
+## Restored-database migration rehearsal
+
+After restoring a copy of the Django PostgreSQL backup and copying the matching media directory into the configured `UPLOAD_DIR`, run the additive Prisma migrations and schema verifier, then run the read-only rehearsal:
+
+```bash
+cd backend
+npm ci --legacy-peer-deps
+npx prisma migrate deploy
+npm run db:verify-schema
+npm run build
+npm run db:rehearse-migration
+```
+
+The rehearsal reports legacy table row counts, checks owner/document/evaluation references and document statuses, and verifies every stored document path resolves to an existing media file. It performs no writes. A passing result is a required staging gate, not evidence that production has been cut over. Keep the restored database and media snapshot unchanged for comparison, and record counts plus any exceptions before/after the rehearsal.
 
 ## Security and operations
 

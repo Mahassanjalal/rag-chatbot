@@ -12,9 +12,18 @@ const worker = new Worker("document-processing", async job => {
   const rawId = String(job.data.documentId);
   if (!/^\d+$/.test(rawId)) throw new Error("Invalid document id in queue payload.");
   const documentId = BigInt(rawId);
-  // Claim only eligible states. This prevents duplicate jobs and races with a delete request.
+  // Claim eligible states. A retry may reclaim "processing" after a worker crash;
+  // stale processing records can also be recovered after the 30-minute lease window.
+  const staleBefore = new Date(Date.now() - 30 * 60_000);
   const claim = await prisma.document.updateMany({
-    where: { id: documentId, status: { in: ["pending", "processed", "failed"] } },
+    where: {
+      id: documentId,
+      OR: [
+        { status: { in: ["pending", "processed", "failed"] } },
+        ...(job.attemptsMade > 0 ? [{ status: "processing" }] : []),
+        { status: "processing", updatedAt: { lt: staleBefore } }
+      ]
+    },
     data: { status: "processing" }
   });
   if (claim.count === 0) {

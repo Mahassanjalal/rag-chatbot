@@ -11,6 +11,7 @@ import { AppError } from "../../shared/errors.js";
 import { documentQueue } from "../../queues/document-queue.js";
 import { deleteDocumentVectors } from "../../ai/vector-store.js";
 import { resolveUploadPath } from "../../shared/upload-path.js";
+import { serializeId } from "../../shared/serialize-id.js";
 
 export const documentsRouter = Router();
 const storage = multer.diskStorage({
@@ -35,7 +36,7 @@ const parseId = (raw: string): bigint => {
   if (!/^\d+$/.test(raw)) throw new AppError("Invalid document id.", 400);
   return BigInt(raw);
 };
-const serializeDocument = (doc: any) => ({ ...doc, id: Number(doc.id), userId: Number(doc.userId) });
+const serializeDocument = (doc: any) => ({ ...doc, id: serializeId(doc.id), userId: serializeId(doc.userId) });
 async function removeStoredFile(storedPath: string) {
   try {
     await unlink(resolveUploadPath(storedPath));

@@ -40,8 +40,8 @@ authRouter.get("/me/", requireAuth, async (req, res) => {
 });
 authRouter.post("/logout/", requireAuth, async (req, res) => {
   const header = req.header("authorization") ?? "";
-  if (/^Token\\s/i.test(header)) {
-    const key = header.replace(/^Token\\s+/i, "").trim();
+  if (/^Token\s/i.test(header)) {
+    const key = header.replace(/^Token\s+/i, "").trim();
     await prisma.legacyToken.deleteMany({ where: { key, userId: req.user!.id } });
   }
   res.json({ message: "Logout successful. Discard the bearer token on the client." });

@@ -4,13 +4,14 @@ import { prisma } from "../../config/prisma.js";
 import { requireAuth } from "../../middleware/auth.js";
 import { AppError } from "../../shared/errors.js";
 import { generateAnswer } from "../../ai/generation.js";
+import { serializeId } from "../../shared/serialize-id.js";
 
 export const chatRouter = Router();
 const parseId = (raw: string): bigint => {
   if (!/^\d+$/.test(raw)) throw new AppError("Invalid chat id.", 400);
   return BigInt(raw);
 };
-const serializeMessage = (m: any) => ({ id: Number(m.id), question: m.question, answer: m.answer, created_at: m.createdAt });
+const serializeMessage = (m: any) => ({ id: serializeId(m.id), question: m.question, answer: m.answer, created_at: m.createdAt });
 
 chatRouter.use(requireAuth);
 chatRouter.post("/", async (req, res) => {

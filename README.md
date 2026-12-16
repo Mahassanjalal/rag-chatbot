@@ -1,56 +1,194 @@
 # RAG Chatbot
 
-A full-stack Retrieval-Augmented Generation chatbot. The backend has been migrated from Django REST Framework/Python to **Node.js + Express + TypeScript**. The existing HTML/CSS/JavaScript frontend is retained.
+A full-stack Retrieval-Augmented Generation (RAG) application. The API has been migrated from Django REST Framework to **Node.js 22, Express 5 and TypeScript**. The existing HTML/CSS/JavaScript frontend and PostgreSQL data model are retained.
 
-## Stack
+## Features
 
-- Express 5 + TypeScript
-- PostgreSQL + Prisma (mapped to the existing Django table names)
-- Redis + BullMQ document-processing worker
-- ChromaDB vector store
-- Hugging Face Transformers.js embeddings
-- PDF.js text extraction
-- Google Gemini generation
-- Docker Compose
+- User registration, login and authenticated profile endpoints.
+- Backward-compatible authentication for existing Django REST Framework tokens and Django PBKDF2 password hashes.
+- PDF upload with file-size/type checks and asynchronous ingestion.
+- PDF page extraction, overlapping text chunking and embedding generation.
+- Per-user vector retrieval through ChromaDB.
+- Grounded Gemini answers with page-aware source labels.
+- Chat history and deletion.
+- Basic retrieval/keyword evaluation endpoint.
+- PostgreSQL persistence, Redis/BullMQ workers and Docker Compose.
+- Liveness and dependency-readiness endpoints.
 
-## Run with Docker Compose
+## Technology
 
-1. Copy the root `.env.example` to `.env` and set strong PostgreSQL and Redis passwords.
-2. Copy `backend/.env.example` to `backend/.env`. Set `DATABASE_URL` and `REDIS_URL` to use the same credentials from step 1, set a unique JWT secret, and add your Gemini API key.
-3. Back up your existing PostgreSQL database, media directory and ChromaDB persistence directory before cutover.
-4. Build and start: `docker compose up --build`.
-5. API: `http://localhost:8000`; liveness: `/health/`; readiness: `/health/ready/`.
+| Area | Technology |
+|---|---|
+| API | Node.js 22, Express 5, TypeScript |
+| Validation / security | Zod, Helmet, CORS, express-rate-limit |
+| Database | PostgreSQL, Prisma |
+| Queue | Redis, BullMQ |
+| PDF | PDF.js |
+| Embeddings | Transformers.js |
+| Vector database | ChromaDB |
+| Generation | Google Gemini |
+| Tests | Vitest |
+| Runtime | Docker Compose |
 
-For local development: `cd backend && npm install && npx prisma generate && npm run dev`. Run the worker in a second terminal using `npm run worker:dev`.
+## Quick start with Docker
 
-## API compatibility
+### 1. Configure secrets
 
-Existing frontend paths are retained:
+Copy the root environment template and set strong values:
 
-- `POST /api/auth/register/`, `POST /api/auth/login/`, `POST /api/auth/logout/`, `GET /api/auth/me/`
-- `GET|POST /api/documents/`, `GET|DELETE /api/documents/:id/`
-- `POST /api/chat/`, `GET /api/chat/history/`, `GET|DELETE /api/chat/:id/`
-- `POST /api/evaluation/`
+```bash
+cp .env.example .env
+```
 
-The API accepts both legacy `Authorization: Token <token>` and standard `Authorization: Bearer <jwt>` header formats. New sessions return a JWT in the existing `token` response property.
+Then copy the backend template:
 
-## Existing database and files
+```bash
+cp backend/.env.example backend/.env
+```
 
-Prisma models map to the existing Django tables (`auth_user`, `documents_document`, `documents_documentchunk`, `chat_chatmessage`, and evaluation tables). This allows the existing relational data to be reused. Before cutover, restore a production backup into a staging database and validate the schema with `npx prisma db pull`; review the introspected schema before proceeding. Do not run `prisma db push` against production. Django PBKDF2 password hashes are verified at first login and upgraded to bcrypt after successful authentication.
+Update `backend/.env`:
+- `DATABASE_URL`: use the same PostgreSQL user/password from the root `.env`; host must be `db`.
+- `REDIS_URL`: use the same Redis password from the root `.env`; host must be `redis`.
+- `JWT_SECRET`: generate a unique secret with at least 32 characters.
+- `GEMINI_API_KEY`: add a valid Gemini API key.
+- `CORS_ORIGIN`: set the exact frontend origin(s), comma-separated.
 
-Django media files must be copied into the configured Node upload directory. Preserve each row's `file` mapping and copy the referenced file bytes; do not delete the original media volume until document access and checksums have been verified.
+Do not commit either `.env` file.
 
-## Embedding compatibility — mandatory before indexing
+### 2. Start the stack
 
-The old service used FastEmbed's `snowflake/snowflake-arctic-embed-xs`. The Node implementation loads the configured model through Transformers.js. Do not query the old Chroma collection with new vectors unless model revision, tokenizer, pooling, normalization and dimensions are verified identical. The new collection defaults to `document_chunks_v2`; verify the ONNX model and output dimensions, then reprocess/re-embed all documents into the new collection. The old collection should remain untouched until the new index is validated.
+```bash
+docker compose up --build -d
+docker compose ps
+docker compose logs -f api worker
+```
 
-## Migration limitations to close before production
+The API container runs `prisma migrate deploy` before starting the HTTP server. The worker starts only after the API readiness check succeeds.
 
-- OCR is not implemented; scanned/image-only PDFs return a clear extraction error.
-- Evaluation currently provides basic keyword/retrieval metrics, not a full RAGAS/DeepEval suite.
-- JWT logout is stateless; clients must discard the token. Add token revocation/refresh-token rotation if immediate server-side logout is required.
-- Existing citations return document/page/chunk identifiers. Rich document titles and quoted evidence require a follow-up frontend contract change.
+- Frontend/API: http://localhost:8000
+- Liveness: http://localhost:8000/health/
+- Readiness: http://localhost:8000/health/ready/
+
+Stop the stack without deleting persisted data:
+
+```bash
+docker compose down
+```
+
+Do not use `docker compose down -v` unless you intentionally want to delete PostgreSQL, Redis, ChromaDB and uploaded-file volumes.
+
+## Local development
+
+Start PostgreSQL, Redis and ChromaDB separately, then configure `backend/.env` with localhost service URLs.
+
+```bash
+cd backend
+npm install
+npx prisma generate
+npx prisma migrate deploy
+npm run dev
+```
+
+In a second terminal:
+
+```bash
+cd backend
+npm run worker:dev
+```
+
+Run validation:
+
+```bash
+cd backend
+npx prisma validate
+npx prisma generate
+npm run build
+npm test
+```
+
+## API contract
+
+The trailing-slash routes used by the existing frontend are retained.
+
+| Method | Endpoint | Purpose |
+|---|---|---|
+| POST | `/api/auth/register/` | Register |
+| POST | `/api/auth/login/` | Login |
+| POST | `/api/auth/logout/` | Client logout |
+| GET | `/api/auth/me/` | Current user |
+| GET / POST | `/api/documents/` | List / upload PDF |
+| GET / DELETE | `/api/documents/:id/` | Read / delete a document |
+| POST | `/api/chat/` | Ask a document-grounded question |
+| GET | `/api/chat/history/` | List recent chat messages |
+| GET / DELETE | `/api/chat/:id/` | Read / delete a chat message |
+| POST | `/api/evaluation/` | Run a basic evaluation |
+
+Document upload uses multipart form data with a `file` field and optional `title`. Chat accepts JSON with a `question` string.
+
+### Authentication compatibility
+
+- Legacy clients may continue sending `Authorization: Token <DRF-token>`.
+- New clients may send `Authorization: Bearer <JWT>`.
+- The login/register response keeps the existing `token` property.
+- Existing Django PBKDF2-SHA256 hashes are verified on login and upgraded to bcrypt after successful authentication.
+- JWT logout is client-side/stateless: the client must discard the token. Immediate server-side revocation requires a future token/session table and revocation check.
+
+## PostgreSQL schema and migrations
+
+The Prisma schema maps the existing Django tables; it does not rename or drop them. Django 6.1 defaults to `BigAutoField`, so the mapped primary and foreign keys use PostgreSQL `BIGINT` / Prisma `BigInt`.
+
+The initial Prisma migration is intentionally additive and idempotent:
+- It creates the required tables when they do not exist (fresh Compose database).
+- It leaves existing tables and rows untouched when run against a Django database.
+- It does not drop tables, reset sequences, or rewrite passwords.
+
+### Existing Django installation: safe cutover
+
+1. **Back up first.** Take a consistent PostgreSQL backup and separately back up Django `MEDIA_ROOT` and the ChromaDB persistence directory.
+2. Restore the backup into a staging PostgreSQL instance. Never test the first migration against production.
+3. Compare the restored schema with the Django migration history and the models in `backend/prisma/schema.prisma`. Confirm the PK/FK columns are `BIGINT`, the table/column names match, and all expected evaluation tables exist.
+4. Configure `DATABASE_URL` to point at the restored staging database.
+5. Run `npx prisma migrate deploy` from `backend/`. The baseline uses `CREATE TABLE IF NOT EXISTS` so existing Django tables are preserved; review the migration output and then run `npx prisma migrate status`.
+6. Test legacy DRF-token authentication, existing user login, document listing/download paths, chat history and deletion against staging.
+7. Copy existing media files to the Node upload volume while preserving each database row's relative `file` path. This application currently writes new uploads as generated filenames; confirm that all old file paths resolve before switching traffic.
+8. Rebuild the vector index into the new collection described below. Validate document counts, user isolation, retrieval quality and citations before enabling the Node API for users.
+9. Only after staging sign-off, schedule a production cutover with a final backup and rollback plan. Keep the Django deployment and original data volumes until the Node deployment is verified.
+
+**Important:** the SQL migration is not a substitute for schema inspection. If your database has drifted from the checked-in Django migrations, reconcile that drift in staging first. Never run `prisma db push` or a destructive reset against production.
+
+## Embedding and vector-index migration
+
+The legacy Python service used FastEmbed with `snowflake/snowflake-arctic-embed-xs`. Transformers.js is a different runtime; matching the model name alone does not prove that tokenization, ONNX weights, pooling, normalization, dimensions and vector values are equivalent.
+
+The Node API defaults to a separate Chroma collection, `document_chunks_v2`. Keep the old collection intact. Reprocess and re-embed documents into the new collection, then compare:
+- Total indexed chunks against SQL `documents_documentchunk`.
+- Per-user retrieval isolation.
+- Top-k relevance on a representative question set.
+- Page numbers and source references in generated answers.
+- Embedding output dimension against `EMBEDDING_DIMENSIONS`.
+
+Do not point the Node service at the old collection until compatibility has been experimentally demonstrated.
+
+## Background ingestion and recovery
+
+Uploads are persisted in PostgreSQL and queued through BullMQ. The worker extracts page text, chunks and embeds it, persists chunk rows, then upserts deterministic chunk IDs into ChromaDB. Failed jobs are retried with exponential backoff and the document status is set to `failed` after a processing failure.
+
+PostgreSQL is the source of truth for document/chunk records; ChromaDB is a derived index. If indexing is interrupted, keep the source file and SQL rows, inspect the BullMQ failure, then requeue/reprocess the document. Do not delete the old vector collection as part of routine recovery.
+
+## Known limitations
+
+- OCR is not implemented. Image-only/scanned PDFs fail with an explicit extraction error.
+- The evaluation endpoint is a lightweight keyword/retrieval metric, not a complete RAGAS or DeepEval evaluation suite.
+- JWT logout is stateless as described above.
+- Existing document media paths must be copied and validated during migration.
+- The current API returns source document IDs, page numbers, chunk indexes and distances; richer quoted evidence/document titles require a coordinated frontend response-contract enhancement.
 
 ## Security and operations
 
-Keep PostgreSQL, Redis and ChromaDB private to the Compose network. Use unique secrets, TLS at ingress, tested backups, monitoring and rate limits. Never commit `.env` files or production credentials.
+- Keep PostgreSQL, Redis and ChromaDB on private networks; do not publish their ports in production.
+- Use strong, unique secrets and TLS at the reverse proxy/load balancer.
+- Restrict `CORS_ORIGIN` to trusted frontend origins.
+- Configure persistent, tested backups for PostgreSQL, uploaded files and ChromaDB.
+- Monitor API readiness, worker failures, queue depth, ingestion duration, Gemini errors and ChromaDB health.
+- Review dependency updates and run CI before merging.
+- Do not expose stack traces or secrets to clients; rotate credentials immediately if they are ever committed.

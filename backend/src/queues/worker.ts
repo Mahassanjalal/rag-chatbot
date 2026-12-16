@@ -5,7 +5,7 @@ import { prisma } from "../config/prisma.js";
 import { extractPdfPages } from "../ai/pdf.js";
 import { chunkText } from "../ai/chunker.js";
 import { embedText } from "../ai/embeddings.js";
-import { addVector, deleteDocumentVectors } from "../ai/vector-store.js";
+import { addVectors, deleteDocumentVectors } from "../ai/vector-store.js";
 import { resolveUploadPath } from "../shared/upload-path.js";
 
 const worker = new Worker("document-processing", async job => {
@@ -40,11 +40,25 @@ const worker = new Worker("document-processing", async job => {
     // IDs remain decimal strings in Chroma; SQL remains the source of truth.
     await deleteDocumentVectors(documentId.toString());
     const chunks = await prisma.documentChunk.findMany({ where: { documentId }, orderBy: { chunkIndex: "asc" } });
-    for (const chunk of chunks) {
-      const item = staged[chunk.chunkIndex]!;
-      await addVector(chunk.id.toString(), chunk.content, item.embedding, {
-        user_id: doc.userId.toString(), document_id: documentId.toString(), document_title: doc.title, page: item.page, chunk_index: item.index
-      });
+    const vectors = chunks.map(chunk => {
+      const item = staged[chunk.chunkIndex];
+      if (!item) throw new Error(`Missing embedding for document chunk ${chunk.chunkIndex}.`);
+      return {
+        id: chunk.id.toString(),
+        content: chunk.content,
+        embedding: item.embedding,
+        metadata: {
+          user_id: doc.userId.toString(),
+          document_id: documentId.toString(),
+          document_title: doc.title,
+          page: item.page,
+          chunk_index: item.index
+        }
+      };
+    });
+    // Batch writes keep ChromaDB HTTP overhead bounded for large PDFs.
+    for (let offset = 0; offset < vectors.length; offset += 100) {
+      await addVectors(vectors.slice(offset, offset + 100));
     }
     await prisma.document.update({ where: { id: documentId }, data: { status: "processed" } });
   } catch (error) {

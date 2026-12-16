@@ -1,108 +1,83 @@
 services:
-
-  web:
+  api:
     build: .
-    container_name: rag-web
-    command: gunicorn config.wsgi:application --bind 0.0.0.0:8000 --workers 3 --timeout 120
-
-    volumes:
-      - .:/app
-      - media_data:/app/media
-      - vector_data:/app/vectorstore
-      - static_data:/app/staticfiles
-
+    container_name: rag-api
+    command: sh -c "npx prisma generate && npm run dev"
+    working_dir: /app/backend
     ports:
-      - "8000:8000"
-
+      - "${PORT:-8000}:8000"
     env_file:
-      - .env
-
+      - ./backend/.env
+    volumes:
+      - ./backend:/app/backend
+      - ./frontend:/app/frontend:ro
+      - upload_data:/app/backend/storage
     depends_on:
-      db:
-        condition: service_healthy
-      redis:
-        condition: service_healthy
-
+      db: { condition: service_healthy }
+      redis: { condition: service_healthy }
+      chromadb: { condition: service_started }
     healthcheck:
-      test:
-        [
-          "CMD",
-          "python",
-          "-c",
-          "import urllib.request; urllib.request.urlopen('http://localhost:8000/health/')"
-        ]
+      test: ["CMD", "node", "-e", "fetch('http://localhost:8000/health/ready/').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
       interval: 30s
-      timeout: 5s
-      retries: 3
+      timeout: 8s
+      retries: 5
 
+  worker:
+    build: .
+    container_name: rag-worker
+    command: sh -c "npx prisma generate && npm run dev -- --worker"
+    working_dir: /app/backend
+    env_file:
+      - ./backend/.env
+    volumes:
+      - ./backend:/app/backend
+      - upload_data:/app/backend/storage
+    depends_on:
+      db: { condition: service_healthy }
+      redis: { condition: service_healthy }
+      chromadb: { condition: service_started }
 
   db:
     image: postgres:16
     container_name: rag-db
-
     environment:
       POSTGRES_DB: rag_chatbot
-      POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: postgres
-
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
     volumes:
       - postgres_data:/var/lib/postgresql/data
-
-    ports:
-      - "5432:5432"
-
     healthcheck:
-      test:
-        [
-          "CMD-SHELL",
-          "pg_isready -U postgres -d rag_chatbot"
-        ]
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres} -d rag_chatbot"]
       interval: 10s
       timeout: 5s
       retries: 5
-
+    # Database is intentionally not published to the host by default.
 
   redis:
-    image: redis:7
+    image: redis:7-alpine
     container_name: rag-redis
-
-    ports:
-      - "6379:6379"
-
+    command: ["redis-server", "--appendonly", "yes", "--requirepass", "${REDIS_PASSWORD:?Set REDIS_PASSWORD in .env}"]
+    volumes:
+      - redis_data:/data
     healthcheck:
-      test:
-        [
-          "CMD",
-          "redis-cli",
-          "ping"
-        ]
+      test: ["CMD", "sh", "-c", "redis-cli -a ${REDIS_PASSWORD} ping"]
       interval: 10s
       timeout: 5s
       retries: 5
 
-
-  celery:
-    build: .
-    container_name: rag-celery
-    command: celery -A config worker --loglevel=info --pool=solo
-
+  chromadb:
+    image: chromadb/chroma:latest
+    container_name: rag-chroma
+    environment:
+      IS_PERSISTENT: "TRUE"
+      PERSIST_DIRECTORY: /chroma/chroma
+      ANONYMIZED_TELEMETRY: "FALSE"
     volumes:
-      - .:/app
-      - media_data:/app/media
-      - vector_data:/app/vectorstore
-
-    env_file:
-      - .env
-
-    depends_on:
-      db:
-        condition: service_healthy
-      redis:
-        condition: service_healthy
-
+      - chroma_data:/chroma/chroma
+    # Keep Chroma private on the Compose network.
 
 volumes:
   postgres_data:
-  media_data:
-  vector_data:
-  static_data:
+  redis_data:
+  upload_data:
+  chroma_data:

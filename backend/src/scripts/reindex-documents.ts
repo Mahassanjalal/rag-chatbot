@@ -56,8 +56,8 @@ async function main() {
         );
         enqueued += 1;
       } catch (error) {
-        await prisma.document.update({
-          where: { id: document.id },
+        await prisma.document.updateMany({
+          where: { id: document.id, status: "pending" },
           data: { status: "failed" }
         }).catch(() => undefined);
         throw error;

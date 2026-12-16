@@ -8,7 +8,7 @@ const ai = env.GEMINI_API_KEY ? new GoogleGenAI({ apiKey: env.GEMINI_API_KEY }) 
 export async function generateAnswer(question: string, userId: string) {
   let result: Awaited<ReturnType<typeof searchVectors>>;
   try {
-    const queryEmbedding = await embedText(question);
+    const queryEmbedding = await embedText(question, "query");
     result = await searchVectors(queryEmbedding, userId, env.RETRIEVAL_TOP_K);
   } catch (error) {
     console.error("Document retrieval failed", error);
@@ -36,7 +36,7 @@ export async function generateAnswer(question: string, userId: string) {
     return {
       answer: response.text ?? "I could not generate an answer.",
       sources: chunks.map(chunk => ({
-        document_id: Number(chunk.metadata.document_id),
+        document_id: String(chunk.metadata.document_id),
         document_title: String(chunk.metadata.document_title ?? `Document #${Number(chunk.metadata.document_id)}`),
         page: Number(chunk.metadata.page),
         chunk_index: Number(chunk.metadata.chunk_index),

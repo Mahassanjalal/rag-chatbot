@@ -34,7 +34,7 @@ documentsRouter.post("/", upload.single("file"), async (req, res) => {
     const doc = await prisma.document.create({ data: { userId: req.user!.id, title, file: path.basename(req.file.path), fileType: "pdf", status: "pending" } });
     await documentQueue.add("process", { documentId: doc.id }, { jobId: `document-${doc.id}` });
     res.status(202).json({ ...doc, chunk_count: 0, message: "Document accepted for processing." });
-  } catch (error) { await unlink(req.file.path).catch(() => undefined); throw error; }
+  } catch (error) {\n    if (createdDocumentId !== undefined) await prisma.document.delete({ where: { id: createdDocumentId } }).catch(() => undefined);\n    await unlink(req.file.path).catch(() => undefined);\n    throw error;\n  }
 });
 documentsRouter.get("/:id/", async (req, res) => {
   const id = Number(req.params.id);

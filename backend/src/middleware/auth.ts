@@ -7,8 +7,9 @@ import { AppError } from "../shared/errors.js";
 export const requireAuth: RequestHandler = async (req, _res, next) => {
   try {
     const header = req.header("authorization") ?? "";
-    const scheme = header.startsWith("Token ") ? "Token" : header.startsWith("Bearer ") ? "Bearer" : null;
-    const token = scheme === "Token" ? header.slice(6).trim() : scheme === "Bearer" ? header.slice(7).trim() : "";
+    const match = /^(token|bearer)\\s+(.+)$/i.exec(header.trim());
+    const scheme = match?.[1]?.toLowerCase() ?? null;
+    const token = match?.[2]?.trim() ?? "";
     if (!token) throw new AppError("Authentication credentials were not provided.", 401, "UNAUTHENTICATED");
 
     try {
@@ -25,7 +26,7 @@ export const requireAuth: RequestHandler = async (req, _res, next) => {
       req.user = { id: user.id, username: user.username };
       return next();
     } catch (error) {
-      if (scheme !== "Token" || error instanceof AppError) throw error;
+      if (scheme !== "token" || error instanceof AppError) throw error;
       const legacy = await prisma.legacyToken.findUnique({
         where: { key: token },
         include: { user: { select: { id: true, username: true, isActive: true } } }

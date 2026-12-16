@@ -12,7 +12,9 @@
     "prisma:generate": "prisma generate",
     "prisma:migrate": "prisma migrate deploy",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "reindex:documents": "node dist/scripts/reindex-documents.js",
+    "reindex:documents:dev": "tsx src/scripts/reindex-documents.ts"
   },
   "dependencies": {
     "@google/genai": "^1.30.0",

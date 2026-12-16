@@ -2,15 +2,11 @@ services:
   api:
     build: .
     container_name: rag-api
-    command: sh -c "npx prisma generate && npm run dev"
-    working_dir: /app/backend
     ports:
       - "${PORT:-8000}:8000"
     env_file:
       - ./backend/.env
     volumes:
-      - ./backend:/app/backend
-      - ./frontend:/app/frontend:ro
       - upload_data:/app/backend/storage
     depends_on:
       db: { condition: service_healthy }
@@ -25,12 +21,10 @@ services:
   worker:
     build: .
     container_name: rag-worker
-    command: sh -c "npx prisma generate && npx tsx src/queues/worker.ts"
-    working_dir: /app/backend
+    command: ["npm", "run", "worker"]
     env_file:
       - ./backend/.env
     volumes:
-      - ./backend:/app/backend
       - upload_data:/app/backend/storage
     depends_on:
       db: { condition: service_healthy }
@@ -43,7 +37,7 @@ services:
     environment:
       POSTGRES_DB: rag_chatbot
       POSTGRES_USER: ${POSTGRES_USER:-postgres}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in root .env}
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
@@ -51,12 +45,11 @@ services:
       interval: 10s
       timeout: 5s
       retries: 5
-    # Database is intentionally not published to the host by default.
 
   redis:
     image: redis:7-alpine
     container_name: rag-redis
-    command: ["redis-server", "--appendonly", "yes", "--requirepass", "${REDIS_PASSWORD:?Set REDIS_PASSWORD in .env}"]
+    command: ["redis-server", "--appendonly", "yes", "--requirepass", "${REDIS_PASSWORD:?Set REDIS_PASSWORD in root .env}"]
     volumes:
       - redis_data:/data
     healthcheck:
@@ -74,7 +67,6 @@ services:
       ANONYMIZED_TELEMETRY: "FALSE"
     volumes:
       - chroma_data:/chroma/chroma
-    # Keep Chroma private on the Compose network.
 
 volumes:
   postgres_data:

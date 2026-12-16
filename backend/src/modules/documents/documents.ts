@@ -118,7 +118,10 @@ async function updateDocument(req: import("express").Request, res: import("expre
     }
 
     const update = await prisma.document.updateMany({
-      where: { id, userId: req.user!.id, status: { in: ["pending", "processed", "failed"] } },
+      where: { id, userId: req.user!.id, OR: [
+        { status: { in: ["pending", "processed", "failed"] } },
+        { status: "processing", updatedAt: { lt: new Date(Date.now() - 30 * 60_000) } }
+      ] },
       data: {
         ...(titleInput === undefined ? {} : { title: titleInput }),
         ...(newFilePath === undefined ? {} : { file: newFilePath, fileType: "pdf" }),
@@ -176,7 +179,10 @@ documentsRouter.put("/:id/", upload.single("file"), async (req, res) => {
 documentsRouter.delete("/:id/", async (req, res) => {
   const id = parseId(req.params.id);
   const claim = await prisma.document.updateMany({
-    where: { id, userId: req.user!.id, status: { in: ["pending", "processed", "failed"] } },
+    where: { id, userId: req.user!.id, OR: [
+        { status: { in: ["pending", "processed", "failed"] } },
+        { status: "processing", updatedAt: { lt: new Date(Date.now() - 30 * 60_000) } }
+      ] },
     data: { status: "deleting" }
   });
   if (claim.count === 0) {

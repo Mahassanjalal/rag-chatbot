@@ -23,7 +23,7 @@ model User {
   documents    Document[]
   messages     ChatMessage[]
   evaluations  EvaluationCase[]
-  tokens       LegacyToken[]
+  token        LegacyToken?
   @@map("auth_user")
 }
 

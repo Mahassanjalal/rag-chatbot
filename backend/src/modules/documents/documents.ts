@@ -10,6 +10,7 @@ import { requireAuth } from "../../middleware/auth.js";
 import { AppError } from "../../shared/errors.js";
 import { documentQueue } from "../../queues/document-queue.js";
 import { deleteDocumentVectors } from "../../ai/vector-store.js";
+import { resolveUploadPath } from "../../shared/upload-path.js";
 
 export const documentsRouter = Router();
 const storage = multer.diskStorage({
@@ -80,6 +81,6 @@ documentsRouter.delete("/:id/", async (req, res) => {
   if (!doc) throw new AppError("Document not found.", 404);
   await deleteDocumentVectors(Number(id));
   await prisma.document.delete({ where: { id } });
-  await unlink(path.join(env.UPLOAD_DIR, path.basename(doc.file))).catch(() => undefined);
+  await unlink(resolveUploadPath(doc.file)).catch(() => undefined);
   res.status(204).end();
 });

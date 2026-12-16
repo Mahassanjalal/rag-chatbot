@@ -29,7 +29,8 @@ const worker = new Worker("document-processing", async job => {
   if (claim.count === 0) {
     const current = await prisma.document.findUnique({ where: { id: documentId }, select: { status: true } });
     if (current?.status === "deleting") throw new Error("Document deletion is in progress; retrying the job.");
-    return; // Missing document or another worker already owns the processing state.
+    if (current?.status === "processing") throw new Error("Another worker owns this document; retrying the job.");
+    return; // The document was deleted or is in a terminal/unsupported state.
   }
   const doc = await prisma.document.findUnique({ where: { id: documentId } });
   if (!doc) return;

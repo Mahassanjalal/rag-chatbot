@@ -14,7 +14,7 @@ const schema = z.object({
   UPLOAD_DIR: z.string().default("./storage"),
   MAX_UPLOAD_BYTES: z.coerce.number().int().positive().default(10 * 1024 * 1024),
   CHROMA_URL: z.string().default("http://localhost:8000"),
-  CHROMA_COLLECTION: z.string().default("document_chunks_v2"),
+  CHROMA_COLLECTION: z.string().default("document_chunks_v3"),
   GEMINI_API_KEY: z.string().optional(),
   GEMINI_MODEL: z.string().default("gemini-2.5-flash"),
   EMBEDDING_MODEL: z.string().default("Snowflake/snowflake-arctic-embed-xs"),

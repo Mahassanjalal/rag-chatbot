@@ -11,11 +11,11 @@ export async function addVector(id: string, content: string, embedding: number[]
   const c = await collection();
   await c.upsert({ ids: [id], documents: [content], embeddings: [embedding], metadatas: [metadata] });
 }
-export async function deleteDocumentVectors(documentId: number) {
+export async function deleteDocumentVectors(documentId: string) {
   const c = await collection();
   await c.delete({ where: { document_id: documentId } });
 }
-export async function searchVectors(embedding: number[], userId: number, topK: number) {
+export async function searchVectors(embedding: number[], userId: string, topK: number) {
   const c = await collection();
   return c.query({ queryEmbeddings: [embedding], nResults: topK, where: { user_id: userId }, include: ["documents", "metadatas", "distances"] });
 }

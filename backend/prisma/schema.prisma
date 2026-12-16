@@ -7,9 +7,9 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
-// Maps Django's auth_user table. Legacy PBKDF2 hashes are verified and upgraded on login.
+// Django 6.1 uses BigAutoField by default. Keep every mapped PK/FK as BIGINT.
 model User {
-  id           Int           @id @default(autoincrement())
+  id           BigInt        @id @default(autoincrement())
   password     String        @db.VarChar(128)
   lastLogin    DateTime?     @map("last_login") @db.Timestamptz(6)
   isSuperuser  Boolean       @default(false) @map("is_superuser")
@@ -24,21 +24,20 @@ model User {
   messages     ChatMessage[]
   evaluations  EvaluationCase[]
   tokens       LegacyToken[]
-
   @@map("auth_user")
 }
 
 model LegacyToken {
   key       String   @id @db.VarChar(40)
   created   DateTime @default(now()) @db.Timestamptz(6)
-  userId    Int      @unique @map("user_id")
+  userId    BigInt   @unique @map("user_id")
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   @@map("authtoken_token")
 }
 
 model Document {
-  id        Int            @id @default(autoincrement())
-  userId    Int            @map("user_id")
+  id        BigInt         @id @default(autoincrement())
+  userId    BigInt         @map("user_id")
   user      User           @relation(fields: [userId], references: [id], onDelete: Cascade)
   title     String         @db.VarChar(200)
   file      String         @db.VarChar(100)
@@ -51,8 +50,8 @@ model Document {
 }
 
 model DocumentChunk {
-  id         Int      @id @default(autoincrement())
-  documentId Int      @map("document_id")
+  id         BigInt   @id @default(autoincrement())
+  documentId BigInt   @map("document_id")
   document   Document @relation(fields: [documentId], references: [id], onDelete: Cascade)
   content    String
   chunkIndex Int      @map("chunk_index")
@@ -65,8 +64,8 @@ model DocumentChunk {
 }
 
 model ChatMessage {
-  id        Int      @id @default(autoincrement())
-  userId    Int      @map("user_id")
+  id        BigInt   @id @default(autoincrement())
+  userId    BigInt   @map("user_id")
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   question  String
   answer    String
@@ -76,8 +75,8 @@ model ChatMessage {
 }
 
 model EvaluationCase {
-  id               Int                @id @default(autoincrement())
-  userId           Int                @map("user_id")
+  id               BigInt             @id @default(autoincrement())
+  userId           BigInt             @map("user_id")
   user             User               @relation(fields: [userId], references: [id], onDelete: Cascade)
   question         String
   expectedAnswer   String             @default("") @map("expected_answer")
@@ -88,8 +87,8 @@ model EvaluationCase {
 }
 
 model EvaluationResult {
-  id               Int            @id @default(autoincrement())
-  evaluationCaseId Int            @map("evaluation_case_id")
+  id               BigInt         @id @default(autoincrement())
+  evaluationCaseId BigInt         @map("evaluation_case_id")
   evaluationCase   EvaluationCase @relation(fields: [evaluationCaseId], references: [id], onDelete: Cascade)
   generatedAnswer  String         @map("generated_answer")
   retrievedChunks  Int            @default(0) @map("retrieved_chunks")

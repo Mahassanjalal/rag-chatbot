@@ -46,6 +46,7 @@ model Document {
   createdAt DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt DateTime       @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
   chunks    DocumentChunk[]
+  @@index([userId], map: "documents_document_user_id_idx")
   @@map("documents_document")
 }
 
@@ -70,7 +71,7 @@ model ChatMessage {
   question  String
   answer    String
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
-  @@index([userId, createdAt])
+  @@index([userId, createdAt], map: "chat_chatmessage_user_created_idx")
   @@map("chat_chatmessage")
 }
 
@@ -83,6 +84,7 @@ model EvaluationCase {
   expectedKeywords Json               @default("[]") @map("expected_keywords")
   createdAt        DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
   results          EvaluationResult[]
+  @@index([userId], map: "evaluation_evaluationcase_user_id_idx")
   @@map("evaluation_evaluationcase")
 }
 
@@ -95,5 +97,6 @@ model EvaluationResult {
   keywordScore     Float          @default(0) @map("keyword_score")
   retrievalScore   Float          @default(0) @map("retrieval_score")
   createdAt        DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+  @@index([evaluationCaseId], map: "evaluation_evaluationresult_case_idx")
   @@map("evaluation_evaluationresult")
 }

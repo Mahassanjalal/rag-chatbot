@@ -6,8 +6,14 @@ import { searchVectors } from "./vector-store.js";
 
 const ai = env.GEMINI_API_KEY ? new GoogleGenAI({ apiKey: env.GEMINI_API_KEY }) : undefined;
 export async function generateAnswer(question: string, userId: number) {
-  const queryEmbedding = await embedText(question);
-  const result = await searchVectors(queryEmbedding, userId, env.RETRIEVAL_TOP_K);
+  let result: Awaited<ReturnType<typeof searchVectors>>;
+  try {
+    const queryEmbedding = await embedText(question);
+    result = await searchVectors(queryEmbedding, userId, env.RETRIEVAL_TOP_K);
+  } catch (error) {
+    console.error("Document retrieval failed", error);
+    throw new AppError("Document search is temporarily unavailable.", 503, "RETRIEVAL_UNAVAILABLE");
+  }
   const docs = result.documents?.[0] ?? [];
   const metas = result.metadatas?.[0] ?? [];
   const distances = result.distances?.[0] ?? [];

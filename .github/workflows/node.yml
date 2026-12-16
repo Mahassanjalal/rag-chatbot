@@ -2,7 +2,7 @@ name: Node.js CI
 
 on:
   push:
-    branches: [main, feature/complete-nodejs-migration]
+    branches: [main]
   pull_request:
     branches: [main]
 
@@ -51,6 +51,7 @@ jobs:
         run: |
           npx prisma migrate deploy
           npx prisma migrate status
+          npx prisma db pull --print
       - name: Build TypeScript
         run: npm run build
       - name: Run unit tests

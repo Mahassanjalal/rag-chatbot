@@ -24,7 +24,7 @@ app.use("/api/documents/", documentsRouter);
 app.use("/api/chat/", chatRouter);
 app.use("/api/evaluation/", evaluationRouter);
 app.use(healthRouter);
-app.use(express.static(path.resolve("../frontend/static")));
+app.use("/static", express.static(path.resolve("../frontend/static"), { index: false, fallthrough: true }));
 app.get("/", (_req, res) => res.sendFile(path.resolve("../frontend/templates/index.html")));
 app.use((_req, res) => res.status(404).json({ error: "Not found." }));
 app.use(errorHandler);

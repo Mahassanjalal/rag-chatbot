@@ -7,7 +7,7 @@ import { AppError } from "../shared/errors.js";
 export const requireAuth: RequestHandler = async (req, _res, next) => {
   try {
     const header = req.header("authorization") ?? "";
-    const match = /^(token|bearer)\\s+(.+)$/i.exec(header.trim());
+    const match = /^(token|bearer)\s+(.+)$/i.exec(header.trim());
     const scheme = match?.[1]?.toLowerCase() ?? null;
     const token = match?.[2]?.trim() ?? "";
     if (!token) throw new AppError("Authentication credentials were not provided.", 401, "UNAUTHENTICATED");

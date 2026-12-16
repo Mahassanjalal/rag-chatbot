@@ -21,7 +21,7 @@ A full-stack Retrieval-Augmented Generation chatbot. The backend has been migrat
 4. Build and start: `docker compose up --build`.
 5. API: `http://localhost:8000`; liveness: `/health/`; readiness: `/health/ready/`.
 
-For local development: `cd backend && npm install && npx prisma generate && npm run dev`. Run the worker in a second terminal using `npm run worker`.
+For local development: `cd backend && npm install && npx prisma generate && npm run dev`. Run the worker in a second terminal using `npm run worker:dev`.
 
 ## API compatibility
 

@@ -117,13 +117,13 @@ The trailing-slash routes used by the existing frontend are retained.
 | POST | `/api/auth/logout/` | Client logout |
 | GET | `/api/auth/me/` | Current user |
 | GET / POST | `/api/documents/` | List / upload PDF |
-| GET / DELETE | `/api/documents/:id/` | Read / delete a document |
+| GET / PUT / PATCH / DELETE | `/api/documents/:id/` | Read, replace/update and delete a document |
 | POST | `/api/chat/` | Ask a document-grounded question |
 | GET | `/api/chat/history/` | List recent chat messages |
 | GET / DELETE | `/api/chat/:id/` | Read / delete a chat message |
 | POST | `/api/evaluation/` | Run a basic evaluation |
 
-Document upload uses multipart form data with a `file` field and optional `title`. Chat accepts JSON with a `question` string.
+Document upload uses multipart form data with a `file` field and optional `title`. Document `PATCH` accepts a title-only JSON update or multipart title/file replacement; `PUT` requires both title and a replacement PDF. Updates queue document reprocessing. Chat accepts JSON with a `question` string.
 
 ### Authentication compatibility
 

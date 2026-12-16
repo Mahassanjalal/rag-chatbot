@@ -7,6 +7,7 @@ import { env } from "../../config/env.js";
 import { AppError } from "../../shared/errors.js";
 import { verifyAndUpgradePassword } from "./password.js";
 import { requireAuth } from "../../middleware/auth.js";
+import { serializeId } from "../../shared/serialize-id.js";
 
 export const authRouter = Router();
 const loginCredentials = z.object({ username: z.string().min(1).max(150), password: z.string().min(1).max(1024) });
@@ -16,7 +17,7 @@ const registration = z.object({
   password: z.string().min(8).max(1024).refine(value => Buffer.byteLength(value, "utf8") <= 72, "Password must not exceed 72 UTF-8 bytes."),
   email: z.string().email().max(254)
 });
-const publicUser = (u: {id:bigint; username:string; email:string}) => ({id:Number(u.id), username:u.username, email:u.email});
+const publicUser = (u: {id:bigint; username:string; email:string}) => ({id:serializeId(u.id), username:u.username, email:u.email});
 function issueToken(userId: bigint) { return jwt.sign({ sub: userId.toString() }, env.JWT_SECRET, { expiresIn: env.JWT_EXPIRES_IN as jwt.SignOptions["expiresIn"] }); }
 
 authRouter.post("/register/", async (req, res) => {

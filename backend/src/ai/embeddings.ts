@@ -7,12 +7,21 @@ const QUERY_PREFIX = "Represent this sentence for searching relevant passages: "
 let extractorPromise: Promise<any> | undefined;
 
 async function getExtractor() {
-  // Keep model files on the persistent upload volume; the container image remains stateless.
-  transformersEnv.cacheDir = path.resolve(env.UPLOAD_DIR, "model-cache");
-  await mkdir(transformersEnv.cacheDir, { recursive: true });
   // Share initialization across concurrent requests; the model is loaded once per process.
-  extractorPromise ??= pipeline("feature-extraction", env.EMBEDDING_MODEL, { dtype: "fp32" });
-  return extractorPromise;
+  extractorPromise ??= (async () => {
+    // Keep model files on the persistent upload volume; the container image remains stateless.
+    transformersEnv.cacheDir = path.resolve(env.UPLOAD_DIR, "model-cache");
+    await mkdir(transformersEnv.cacheDir, { recursive: true });
+    return pipeline("feature-extraction", env.EMBEDDING_MODEL, { dtype: "fp32" });
+  })();
+
+  try {
+    return await extractorPromise;
+  } catch (error) {
+    // A transient download/initialization failure must not poison the process until restart.
+    extractorPromise = undefined;
+    throw error;
+  }
 }
 
 export async function embedText(text: string, task: "query" | "document" = "document"): Promise<number[]> {

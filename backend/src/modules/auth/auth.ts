@@ -10,8 +10,8 @@ import { verifyAndUpgradePassword } from "./password.js";
 export const authRouter = Router();
 const credentials = z.object({ username: z.string().min(1).max(150), password: z.string().min(8).max(128) });
 const registration = credentials.extend({ email: z.string().email().max(254) });
-const publicUser = (u: {id:number; username:string; email:string}) => ({id:u.id, username:u.username, email:u.email});
-function issueToken(userId: number) { return jwt.sign({ sub: String(userId) }, env.JWT_SECRET, { expiresIn: env.JWT_EXPIRES_IN as jwt.SignOptions["expiresIn"] }); }
+const publicUser = (u: {id:bigint; username:string; email:string}) => ({id:Number(u.id), username:u.username, email:u.email});
+function issueToken(userId: bigint) { return jwt.sign({ sub: userId.toString() }, env.JWT_SECRET, { expiresIn: env.JWT_EXPIRES_IN as jwt.SignOptions["expiresIn"] }); }
 
 authRouter.post("/register/", async (req, res) => {
   const input = registration.parse(req.body);
@@ -25,7 +25,7 @@ authRouter.post("/login/", async (req, res) => {
   const input = credentials.parse(req.body);
   const user = await prisma.user.findUnique({ where: { username: input.username } });
   if (!user || !user.isActive) throw new AppError("Invalid username or password.", 401, "INVALID_CREDENTIALS");
-  const valid = await verifyAndUpgradePassword(user.id, user.password, input.password, async hash => {
+  const valid = await verifyAndUpgradePassword(Number(user.id), user.password, input.password, async hash => {
     await prisma.user.update({ where: { id: user.id }, data: { password: hash } });
   });
   if (!valid) throw new AppError("Invalid username or password.", 401, "INVALID_CREDENTIALS");

@@ -44,7 +44,7 @@ model Document {
   fileType  String         @default("") @map("file_type") @db.VarChar(50)
   status    String         @default("pending") @db.VarChar(20)
   createdAt DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt DateTime       @default(now()) @map("updated_at") @db.Timestamptz(6)
+  updatedAt DateTime       @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
   chunks    DocumentChunk[]
   @@map("documents_document")
 }

@@ -1,7 +1,7 @@
 FROM node:22-bookworm-slim
 WORKDIR /app/backend
 COPY backend/package*.json ./
-RUN npm install --no-audit --no-fund
+RUN npm install --no-audit --no-fund --legacy-peer-deps
 COPY backend/ ./
 RUN npx prisma generate && npm run build && npm prune --omit=dev
 COPY frontend/ /app/frontend/

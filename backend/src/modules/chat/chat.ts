@@ -15,7 +15,7 @@ const serializeMessage = (m: any) => ({ id: Number(m.id), question: m.question, 
 chatRouter.use(requireAuth);
 chatRouter.post("/", async (req, res) => {
   const { question } = z.object({ question: z.string().trim().min(1).max(2000) }).parse(req.body);
-  const result = await generateAnswer(question, Number(req.user!.id));
+  const result = await generateAnswer(question, req.user!.id.toString());
   const message = await prisma.chatMessage.create({ data: { userId: req.user!.id, question, answer: result.answer } });
   res.json({ ...serializeMessage(message), sources: result.sources });
 });

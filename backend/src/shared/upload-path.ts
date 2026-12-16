@@ -4,7 +4,7 @@ import { AppError } from "./errors.js";
 
 /** Resolve a DB-stored media path inside UPLOAD_DIR without allowing traversal. */
 export function resolveUploadPath(storedPath: string): string {
-  const normalized = storedPath.replace(/\\\\/g, "/").replace(/^\\/+/, "");
+  const normalized = storedPath.split(String.fromCharCode(92)).join("/").replace(/^\/+/, "");
   if (!normalized || normalized.split("/").some(part => part === ".." || part === ".")) {
     throw new AppError("Invalid stored document path.", 400, "INVALID_DOCUMENT_PATH");
   }

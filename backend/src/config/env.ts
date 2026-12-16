@@ -12,7 +12,7 @@ const schema = z.object({
   CORS_ORIGIN: z.string().default("http://localhost:8000"),
   UPLOAD_DIR: z.string().default("./storage"),
   MAX_UPLOAD_BYTES: z.coerce.number().int().positive().default(10 * 1024 * 1024),
-  CHROMA_URL: z.string().default("http://localhost:8001"),
+  CHROMA_URL: z.string().default("http://localhost:8000"),
   CHROMA_COLLECTION: z.string().default("document_chunks_v2"),
   GEMINI_API_KEY: z.string().optional(),
   GEMINI_MODEL: z.string().default("gemini-2.5-flash"),
@@ -20,7 +20,6 @@ const schema = z.object({
   EMBEDDING_DIMENSIONS: z.coerce.number().int().positive().default(384),
   RETRIEVAL_TOP_K: z.coerce.number().int().positive().default(8),
   RETRIEVAL_MAX_DISTANCE: z.coerce.number().positive().default(1.2),
-  OCR_ENABLED: z.string().default("false").transform(v => v === "true")
 });
 
 export const env = schema.parse(process.env);

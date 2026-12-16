@@ -83,7 +83,7 @@ documentsRouter.get("/:id/", async (req, res) => {
   res.json({ ...serializeDocument(rest), chunk_count: _count.chunks });
 });
 async function updateDocument(req: import("express").Request, res: import("express").Response, requireFullReplacement: boolean) {
-  const id = parseId(req.params.id);
+  const id = parseId(String(req.params.id));
   const existing = await prisma.document.findFirst({ where: { id, userId: req.user!.id } });
   if (!existing) throw new AppError("Document not found.", 404);
 

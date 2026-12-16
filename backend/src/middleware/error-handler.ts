@@ -11,8 +11,20 @@ export const errorHandler: ErrorRequestHandler = (error, _req, res, _next) => {
     res.status(error.statusCode).json({ error: error.message, code: error.code });
     return;
   }
-  if (error instanceof Error && error.message.includes("File too large")) {
-    res.status(413).json({ error: "PDF file exceeds the 10 MB limit." });
+  const code = typeof error === "object" && error !== null && "code" in error
+    ? String((error as { code: unknown }).code)
+    : "";
+  if (code === "LIMIT_FILE_SIZE") {
+    res.status(413).json({ error: "Uploaded PDF exceeds the configured file-size limit." });
+    return;
+  }
+  if (code.startsWith("LIMIT_")) {
+    res.status(400).json({ error: "Invalid multipart upload.", code });
+    return;
+  }
+  // Express body-parser reports malformed JSON as a SyntaxError with status 400.
+  if (error instanceof SyntaxError && typeof error === "object" && error !== null && "status" in error && error.status === 400) {
+    res.status(400).json({ error: "Malformed JSON request body." });
     return;
   }
   console.error(error);

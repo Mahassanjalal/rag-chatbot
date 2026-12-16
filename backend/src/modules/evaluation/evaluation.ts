@@ -15,11 +15,14 @@ evaluationRouter.post("/", async (req, res) => {
   const normalized = generated.answer.toLowerCase();
   const hits = input.expected_keywords.filter(word => normalized.includes(word.toLowerCase())).length;
   const keywordScore = input.expected_keywords.length ? hits / input.expected_keywords.length : 0;
+  const retrievedText = generated.retrievedContext.toLowerCase();
+  const retrievedHits = input.expected_keywords.filter(word => retrievedText.includes(word.toLowerCase())).length;
+  const retrievalScore = input.expected_keywords.length ? retrievedHits / input.expected_keywords.length : 0;
   const testCase = await prisma.evaluationCase.create({
     data: { userId: req.user!.id, question: input.question, expectedAnswer: input.expected_answer, expectedKeywords: input.expected_keywords }
   });
   const result = await prisma.evaluationResult.create({
-    data: { evaluationCaseId: testCase.id, generatedAnswer: generated.answer, retrievedChunks: generated.sources.length, keywordScore, retrievalScore: generated.sources.length ? 1 : 0 }
+    data: { evaluationCaseId: testCase.id, generatedAnswer: generated.answer, retrievedChunks: generated.sources.length, keywordScore, retrievalScore }
   });
   res.status(201).json({
     case_id: Number(testCase.id),

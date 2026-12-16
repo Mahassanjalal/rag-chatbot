@@ -30,6 +30,11 @@ const upload = multer({
     cb(null, true);
   }
 });
+const parseId = (raw: string): bigint => {
+  if (!/^\d+$/.test(raw)) throw new AppError("Invalid document id.", 400);
+  return BigInt(raw);
+};
+const serializeDocument = (doc: any) => ({ ...doc, id: Number(doc.id), userId: Number(doc.userId) });
 
 documentsRouter.use(requireAuth);
 documentsRouter.get("/", async (req, res) => {
@@ -37,12 +42,12 @@ documentsRouter.get("/", async (req, res) => {
     where: { userId: req.user!.id }, orderBy: { createdAt: "desc" },
     include: { _count: { select: { chunks: true } } }
   });
-  res.json(documents.map(({ _count, ...doc }) => ({ ...doc, chunk_count: _count.chunks })));
+  res.json(documents.map(({ _count, ...doc }) => ({ ...serializeDocument(doc), chunk_count: _count.chunks })));
 });
 documentsRouter.post("/", upload.single("file"), async (req, res) => {
   if (!req.file) throw new AppError("A PDF file is required.", 400);
   const title = z.string().min(1).max(200).parse(req.body.title ?? req.file.originalname);
-  let createdDocumentId: number | undefined;
+  let createdDocumentId: bigint | undefined;
   try {
     const bytes = await readFile(req.file.path);
     if (bytes.subarray(0, 5).toString() !== "%PDF-") throw new AppError("The uploaded file is not a valid PDF.", 400);
@@ -50,8 +55,8 @@ documentsRouter.post("/", upload.single("file"), async (req, res) => {
       data: { userId: req.user!.id, title, file: path.basename(req.file.path), fileType: "pdf", status: "pending" }
     });
     createdDocumentId = doc.id;
-    await documentQueue.add("process", { documentId: doc.id }, { jobId: `document-${doc.id}` });
-    res.status(202).json({ ...doc, chunk_count: 0, message: "Document accepted for processing." });
+    await documentQueue.add("process", { documentId: doc.id.toString() }, { jobId: `document-${doc.id}` });
+    res.status(202).json({ ...serializeDocument(doc), chunk_count: 0, message: "Document accepted for processing." });
   } catch (error) {
     if (createdDocumentId !== undefined) {
       await prisma.document.delete({ where: { id: createdDocumentId } }).catch(() => undefined);
@@ -61,19 +66,19 @@ documentsRouter.post("/", upload.single("file"), async (req, res) => {
   }
 });
 documentsRouter.get("/:id/", async (req, res) => {
-  const id = Number(req.params.id);
+  const id = parseId(req.params.id);
   const doc = await prisma.document.findFirst({
     where: { id, userId: req.user!.id }, include: { _count: { select: { chunks: true } } }
   });
   if (!doc) throw new AppError("Document not found.", 404);
   const { _count, ...rest } = doc;
-  res.json({ ...rest, chunk_count: _count.chunks });
+  res.json({ ...serializeDocument(rest), chunk_count: _count.chunks });
 });
 documentsRouter.delete("/:id/", async (req, res) => {
-  const id = Number(req.params.id);
+  const id = parseId(req.params.id);
   const doc = await prisma.document.findFirst({ where: { id, userId: req.user!.id } });
   if (!doc) throw new AppError("Document not found.", 404);
-  await deleteDocumentVectors(id);
+  await deleteDocumentVectors(Number(id));
   await prisma.document.delete({ where: { id } });
   await unlink(path.join(env.UPLOAD_DIR, path.basename(doc.file))).catch(() => undefined);
   res.status(204).end();

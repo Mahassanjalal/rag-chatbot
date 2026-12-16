@@ -150,8 +150,17 @@ The initial Prisma migration is intentionally additive and idempotent:
 4. Configure `DATABASE_URL` to point at the restored staging database.
 5. Run `npx prisma migrate deploy` from `backend/`. The baseline uses `CREATE TABLE IF NOT EXISTS` so existing Django tables are preserved; review the migration output and then run `npx prisma migrate status`.
 6. Test legacy DRF-token authentication, existing user login, document listing/download paths, chat history and deletion against staging.
-7. Copy existing media files to the Node upload volume while preserving each database row's relative `file` path. This application currently writes new uploads as generated filenames; confirm that all old file paths resolve before switching traffic.
-8. Rebuild the vector index into the new collection described below. Validate document counts, user isolation, retrieval quality and citations before enabling the Node API for users.
+7. Copy existing media files to the Node upload volume while preserving each database row's relative `file` path. For a local Django `MEDIA_ROOT` directory, start the Compose stack with the staging database configured, then copy its contents into the shared upload volume:
+   ```bash
+   docker compose cp ./media/. api:/app/backend/storage/
+   ```
+   This preserves paths such as `documents/report.pdf`. Confirm that every stored path resolves before switching traffic.
+8. Rebuild the vector index into the new `document_chunks_v2` collection. The repository includes a paginated reindex command:
+   ```bash
+   docker compose exec api npm run reindex:documents -- --dry-run
+   docker compose exec api npm run reindex:documents
+   ```
+   The first command previews affected documents; the second queues them for the running worker. You can restrict the run with `--user-id=<id>`. Monitor document status and worker logs until all eligible documents are processed. Validate SQL/vector chunk counts, user isolation, retrieval quality and citations before enabling the Node API for users.
 9. Only after staging sign-off, schedule a production cutover with a final backup and rollback plan. Keep the Django deployment and original data volumes until the Node deployment is verified.
 
 **Important:** the SQL migration is not a substitute for schema inspection. If your database has drifted from the checked-in Django migrations, reconcile that drift in staging first. Never run `prisma db push` or a destructive reset against production.

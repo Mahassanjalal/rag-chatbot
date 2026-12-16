@@ -1,0 +1,100 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// Maps Django's auth_user table. Legacy PBKDF2 hashes are verified and upgraded on login.
+model User {
+  id           Int           @id @default(autoincrement())
+  password     String        @db.VarChar(128)
+  lastLogin    DateTime?     @map("last_login") @db.Timestamptz(6)
+  isSuperuser  Boolean       @default(false) @map("is_superuser")
+  username     String        @unique @db.VarChar(150)
+  firstName    String        @default("") @map("first_name") @db.VarChar(150)
+  lastName     String        @default("") @map("last_name") @db.VarChar(150)
+  email        String        @default("") @db.VarChar(254)
+  isStaff      Boolean       @default(false) @map("is_staff")
+  isActive     Boolean       @default(true) @map("is_active")
+  dateJoined   DateTime      @default(now()) @map("date_joined") @db.Timestamptz(6)
+  documents    Document[]
+  messages     ChatMessage[]
+  evaluations  EvaluationCase[]
+  tokens       LegacyToken[]
+
+  @@map("auth_user")
+}
+
+model LegacyToken {
+  key       String   @id @db.VarChar(40)
+  created   DateTime @default(now()) @db.Timestamptz(6)
+  userId    Int      @unique @map("user_id")
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@map("authtoken_token")
+}
+
+model Document {
+  id        Int            @id @default(autoincrement())
+  userId    Int            @map("user_id")
+  user      User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title     String         @db.VarChar(200)
+  file      String         @db.VarChar(100)
+  fileType  String         @default("") @map("file_type") @db.VarChar(50)
+  status    String         @default("pending") @db.VarChar(20)
+  createdAt DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime       @default(now()) @map("updated_at") @db.Timestamptz(6)
+  chunks    DocumentChunk[]
+  @@map("documents_document")
+}
+
+model DocumentChunk {
+  id         Int      @id @default(autoincrement())
+  documentId Int      @map("document_id")
+  document   Document @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  content    String
+  chunkIndex Int      @map("chunk_index")
+  pageNumber Int?     @map("page_number")
+  metadata   Json     @default("{}")
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  @@unique([documentId, chunkIndex], map: "unique_document_chunk")
+  @@index([documentId])
+  @@map("documents_documentchunk")
+}
+
+model ChatMessage {
+  id        Int      @id @default(autoincrement())
+  userId    Int      @map("user_id")
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  question  String
+  answer    String
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  @@index([userId, createdAt])
+  @@map("chat_chatmessage")
+}
+
+model EvaluationCase {
+  id               Int                @id @default(autoincrement())
+  userId           Int                @map("user_id")
+  user             User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  question         String
+  expectedAnswer   String             @default("") @map("expected_answer")
+  expectedKeywords Json               @default("[]") @map("expected_keywords")
+  createdAt        DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
+  results          EvaluationResult[]
+  @@map("evaluation_evaluationcase")
+}
+
+model EvaluationResult {
+  id               Int            @id @default(autoincrement())
+  evaluationCaseId Int            @map("evaluation_case_id")
+  evaluationCase   EvaluationCase @relation(fields: [evaluationCaseId], references: [id], onDelete: Cascade)
+  generatedAnswer  String         @map("generated_answer")
+  retrievedChunks  Int            @default(0) @map("retrieved_chunks")
+  keywordScore     Float          @default(0) @map("keyword_score")
+  retrievalScore   Float          @default(0) @map("retrieval_score")
+  createdAt        DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+  @@map("evaluation_evaluationresult")
+}

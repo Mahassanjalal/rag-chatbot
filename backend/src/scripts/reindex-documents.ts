@@ -34,10 +34,14 @@ async function main() {
         continue;
       }
 
-      await prisma.document.update({
-        where: { id: document.id },
+      const claim = await prisma.document.updateMany({
+        where: { id: document.id, status: { in: ["pending", "processed", "failed"] } },
         data: { status: "pending" }
       });
+      if (claim.count === 0) {
+        console.log(`[skip] document #${document.id} is currently processing or deleting`);
+        continue;
+      }
       try {
         await documentQueue.add(
           "process",

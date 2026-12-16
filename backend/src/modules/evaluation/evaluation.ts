@@ -6,12 +6,23 @@ import { generateAnswer } from "../../ai/generation.js";
 export const evaluationRouter = Router();
 evaluationRouter.use(requireAuth);
 evaluationRouter.post("/", async (req, res) => {
-  const input = z.object({ question: z.string().min(1), expected_answer: z.string().optional().default(""), expected_keywords: z.array(z.string()).optional().default([]) }).parse(req.body);
-  const testCase = await prisma.evaluationCase.create({ data: { userId: req.user!.id, question: input.question, expectedAnswer: input.expected_answer, expectedKeywords: input.expected_keywords } });
-  const generated = await generateAnswer(input.question, req.user!.id);
+  const input = z.object({
+    question: z.string().trim().min(1).max(2000),
+    expected_answer: z.string().max(10000).optional().default(""),
+    expected_keywords: z.array(z.string().min(1).max(100)).max(100).optional().default([])
+  }).parse(req.body);
+  const generated = await generateAnswer(input.question, Number(req.user!.id));
   const normalized = generated.answer.toLowerCase();
   const hits = input.expected_keywords.filter(word => normalized.includes(word.toLowerCase())).length;
   const keywordScore = input.expected_keywords.length ? hits / input.expected_keywords.length : 0;
-  const result = await prisma.evaluationResult.create({ data: { evaluationCaseId: testCase.id, generatedAnswer: generated.answer, retrievedChunks: generated.sources.length, keywordScore, retrievalScore: generated.sources.length ? 1 : 0 } });
-  res.status(201).json({ case_id: testCase.id, result });
+  const testCase = await prisma.evaluationCase.create({
+    data: { userId: req.user!.id, question: input.question, expectedAnswer: input.expected_answer, expectedKeywords: input.expected_keywords }
+  });
+  const result = await prisma.evaluationResult.create({
+    data: { evaluationCaseId: testCase.id, generatedAnswer: generated.answer, retrievedChunks: generated.sources.length, keywordScore, retrievalScore: generated.sources.length ? 1 : 0 }
+  });
+  res.status(201).json({
+    case_id: Number(testCase.id),
+    result: { ...result, id: Number(result.id), evaluationCaseId: Number(result.evaluationCaseId) }
+  });
 });

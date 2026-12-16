@@ -36,7 +36,15 @@ const parseId = (raw: string): bigint => {
   if (!/^\d+$/.test(raw)) throw new AppError("Invalid document id.", 400);
   return BigInt(raw);
 };
-const serializeDocument = (doc: any) => ({ ...doc, id: serializeId(doc.id), userId: serializeId(doc.userId) });
+const serializeDocument = (doc: any) => ({
+  id: serializeId(doc.id),
+  title: doc.title,
+  file: doc.file,
+  file_type: doc.fileType,
+  status: doc.status,
+  created_at: doc.createdAt,
+  updated_at: doc.updatedAt
+});
 async function removeStoredFile(storedPath: string) {
   try {
     await unlink(resolveUploadPath(storedPath));

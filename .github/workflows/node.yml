@@ -1,22 +1,59 @@
 name: Node.js CI
+
 on:
   push:
-    branches: [main]
+    branches: [main, feature/complete-nodejs-migration]
   pull_request:
     branches: [main]
+
+permissions:
+  contents: read
+
 defaults:
   run:
     working-directory: backend
+
 jobs:
-  test:
+  validate:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: rag_chatbot_test
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d rag_chatbot_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      NODE_ENV: test
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/rag_chatbot_test?schema=public
+      JWT_SECRET: ci-only-secret-that-is-longer-than-thirty-two-characters
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: npm install
-      - run: npx prisma validate
-      - run: npx prisma generate
-      - run: npm run build
-      - run: npm test
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+      - name: Validate Prisma schema
+        run: npx prisma validate
+      - name: Generate Prisma client
+        run: npx prisma generate
+      - name: Apply and verify database migrations
+        run: |
+          npx prisma migrate deploy
+          npx prisma migrate status
+      - name: Build TypeScript
+        run: npm run build
+      - name: Run unit tests
+        run: npm test

@@ -14,6 +14,8 @@ import { errorHandler } from "./middleware/error-handler.js";
 
 export const app = express();
 app.disable("x-powered-by");
+// Set to the exact number of trusted reverse-proxy hops in production (0 disables proxy trust).
+app.set("trust proxy", env.TRUST_PROXY_HOPS);
 app.use(helmet());
 app.use(cors({ origin: env.CORS_ORIGIN.split(",").map(v => v.trim()), credentials: true }));
 app.use(express.json({ limit: "1mb" }));

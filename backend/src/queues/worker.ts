@@ -79,6 +79,16 @@ const worker = new Worker("document-processing", async job => {
     for (let offset = 0; offset < vectors.length; offset += 100) {
       await addVectors(vectors.slice(offset, offset + 100));
     }
+
+    // A failed upload enqueue or external deletion may have removed the row while this job ran.
+    const stillProcessing = await prisma.document.findFirst({
+      where: { id: documentId, status: "processing" },
+      select: { id: true }
+    });
+    if (!stillProcessing) {
+      await deleteDocumentVectors(documentId.toString());
+      return;
+    }
     await prisma.document.update({ where: { id: documentId }, data: { status: "processed" } });
   } catch (error) {
     await deleteDocumentVectors(documentId.toString()).catch(() => undefined);

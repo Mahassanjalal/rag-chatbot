@@ -52,6 +52,7 @@ Update `backend/.env`:
 - `JWT_SECRET`: generate a unique secret with at least 32 characters.
 - `GEMINI_API_KEY`: add a valid Gemini API key.
 - `CORS_ORIGIN`: set the exact frontend origin(s), comma-separated.
+- `TRUST_PROXY_HOPS`: keep `0` when directly exposed; set the exact trusted reverse-proxy hop count (commonly `1`) when deployed behind a proxy so rate limiting uses the real client IP.
 
 Do not commit either `.env` file.
 

@@ -83,7 +83,7 @@ Start PostgreSQL, Redis and ChromaDB separately, then configure `backend/.env` w
 
 ```bash
 cd backend
-npm install
+npm install --legacy-peer-deps
 npx prisma generate
 npx prisma migrate deploy
 npm run dev

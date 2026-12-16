@@ -89,9 +89,9 @@ async function updateDocument(req: import("express").Request, res: import("expre
 
   let newFilePath: string | undefined;
   try {
-    const titleInput = req.body.title === undefined
+    const titleInput = req.body?.title === undefined
       ? undefined
-      : z.string().min(1).max(200).parse(req.body.title);
+      : z.string().min(1).max(200).parse(req.body?.title);
     if (requireFullReplacement && (!req.file || titleInput === undefined)) {
       throw new AppError("PUT requires both a title and a replacement PDF file.", 400);
     }

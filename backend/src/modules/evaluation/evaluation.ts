@@ -11,7 +11,7 @@ evaluationRouter.post("/", async (req, res) => {
     expected_answer: z.string().max(10000).optional().default(""),
     expected_keywords: z.array(z.string().min(1).max(100)).max(100).optional().default([])
   }).parse(req.body);
-  const generated = await generateAnswer(input.question, Number(req.user!.id));
+  const generated = await generateAnswer(input.question, req.user!.id.toString());
   const normalized = generated.answer.toLowerCase();
   const hits = input.expected_keywords.filter(word => normalized.includes(word.toLowerCase())).length;
   const keywordScore = input.expected_keywords.length ? hits / input.expected_keywords.length : 0;

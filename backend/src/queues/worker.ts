@@ -38,12 +38,12 @@ const worker = new Worker("document-processing", async job => {
     });
 
     // IDs remain decimal strings in Chroma; SQL remains the source of truth.
-    await deleteDocumentVectors(Number(documentId));
+    await deleteDocumentVectors(documentId.toString());
     const chunks = await prisma.documentChunk.findMany({ where: { documentId }, orderBy: { chunkIndex: "asc" } });
     for (const chunk of chunks) {
       const item = staged[chunk.chunkIndex]!;
       await addVector(chunk.id.toString(), chunk.content, item.embedding, {
-        user_id: Number(doc.userId), document_id: Number(documentId), document_title: doc.title, page: item.page, chunk_index: item.index
+        user_id: doc.userId.toString(), document_id: documentId.toString(), document_title: doc.title, page: item.page, chunk_index: item.index
       });
     }
     await prisma.document.update({ where: { id: documentId }, data: { status: "processed" } });

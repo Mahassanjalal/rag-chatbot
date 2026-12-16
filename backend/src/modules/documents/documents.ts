@@ -1,0 +1,53 @@
+import { Router } from "express";
+import multer from "multer";
+import { mkdir, readFile, unlink } from "node:fs/promises";
+import path from "node:path";
+import { randomUUID } from "node:crypto";
+import { z } from "zod";
+import { prisma } from "../../config/prisma.js";
+import { env } from "../../config/env.js";
+import { requireAuth } from "../../middleware/auth.js";
+import { AppError } from "../../shared/errors.js";
+import { documentQueue } from "../../queues/document-queue.js";
+import { deleteDocumentVectors } from "../../ai/vector-store.js";
+
+export const documentsRouter = Router();
+const storage = multer.diskStorage({
+  destination: async (_req, _file, cb) => { try { await mkdir(env.UPLOAD_DIR, { recursive: true }); cb(null, env.UPLOAD_DIR); } catch (e) { cb(e as Error, env.UPLOAD_DIR); } },
+  filename: (_req, file, cb) => cb(null, `${randomUUID()}${path.extname(file.originalname).toLowerCase()}`)
+});
+const upload = multer({ storage, limits: { fileSize: env.MAX_UPLOAD_BYTES, files: 1 }, fileFilter: (_req, file, cb) => {
+  if (file.mimetype !== "application/pdf" || path.extname(file.originalname).toLowerCase() !== ".pdf") return cb(new AppError("Only PDF files are supported.", 400));
+  cb(null, true);
+}});
+documentsRouter.use(requireAuth);
+documentsRouter.get("/", async (req, res) => {
+  const documents = await prisma.document.findMany({ where: { userId: req.user!.id }, orderBy: { createdAt: "desc" }, include: { _count: { select: { chunks: true } } } });
+  res.json(documents.map(({_count, ...doc}) => ({ ...doc, chunk_count: _count.chunks })));
+});
+documentsRouter.post("/", upload.single("file"), async (req, res) => {
+  if (!req.file) throw new AppError("A PDF file is required.", 400);
+  const title = z.string().min(1).max(200).parse(req.body.title ?? req.file.originalname);
+  try {
+    const bytes = await readFile(req.file.path);
+    if (bytes.subarray(0, 5).toString() !== "%PDF-") throw new AppError("The uploaded file is not a valid PDF.", 400);
+    const doc = await prisma.document.create({ data: { userId: req.user!.id, title, file: path.basename(req.file.path), fileType: "pdf", status: "pending" } });
+    await documentQueue.add("process", { documentId: doc.id }, { jobId: `document-${doc.id}` });
+    res.status(202).json({ ...doc, chunk_count: 0, message: "Document accepted for processing." });
+  } catch (error) { await unlink(req.file.path).catch(() => undefined); throw error; }
+});
+documentsRouter.get("/:id/", async (req, res) => {
+  const id = Number(req.params.id);
+  const doc = await prisma.document.findFirst({ where: { id, userId: req.user!.id }, include: { _count: { select: { chunks: true } } } });
+  if (!doc) throw new AppError("Document not found.", 404);
+  const { _count, ...rest } = doc; res.json({ ...rest, chunk_count: _count.chunks });
+});
+documentsRouter.delete("/:id/", async (req, res) => {
+  const id = Number(req.params.id);
+  const doc = await prisma.document.findFirst({ where: { id, userId: req.user!.id } });
+  if (!doc) throw new AppError("Document not found.", 404);
+  await deleteDocumentVectors(id);
+  await prisma.document.delete({ where: { id } });
+  await unlink(path.join(env.UPLOAD_DIR, path.basename(doc.file))).catch(() => undefined);
+  res.status(204).end();
+});

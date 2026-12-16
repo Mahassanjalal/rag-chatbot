@@ -1,11 +1,11 @@
-FROM node:22-bookworm-slim AS base
+FROM node:22-bookworm-slim
 WORKDIR /app/backend
-ENV NODE_ENV=production
 COPY backend/package*.json ./
 RUN npm install --no-audit --no-fund
 COPY backend/ ./
-RUN npx prisma generate && npm run build
+RUN npx prisma generate && npm run build && npm prune --omit=dev
 COPY frontend/ /app/frontend/
 RUN mkdir -p /app/backend/storage
+ENV NODE_ENV=production
 EXPOSE 8000
 CMD ["npm", "start"]

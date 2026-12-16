@@ -75,6 +75,77 @@ documentsRouter.get("/:id/", async (req, res) => {
   const { _count, ...rest } = doc;
   res.json({ ...serializeDocument(rest), chunk_count: _count.chunks });
 });
+async function updateDocument(req: import("express").Request, res: import("express").Response, requireFullReplacement: boolean) {
+  const id = parseId(req.params.id);
+  const existing = await prisma.document.findFirst({ where: { id, userId: req.user!.id } });
+  if (!existing) throw new AppError("Document not found.", 404);
+
+  let newFilePath: string | undefined;
+  try {
+    const titleInput = req.body.title === undefined
+      ? undefined
+      : z.string().min(1).max(200).parse(req.body.title);
+    if (requireFullReplacement && (!req.file || titleInput === undefined)) {
+      throw new AppError("PUT requires both a title and a replacement PDF file.", 400);
+    }
+    if (!req.file && titleInput === undefined) {
+      throw new AppError("Provide a title or replacement PDF file.", 400);
+    }
+
+    if (req.file) {
+      const bytes = await readFile(req.file.path);
+      if (bytes.subarray(0, 5).toString() !== "%PDF-") {
+        throw new AppError("The uploaded file is not a valid PDF.", 400);
+      }
+      newFilePath = path.basename(req.file.path);
+    }
+
+    const updated = await prisma.document.update({
+      where: { id },
+      data: {
+        ...(titleInput === undefined ? {} : { title: titleInput }),
+        ...(newFilePath === undefined ? {} : { file: newFilePath, fileType: "pdf" }),
+        status: "pending"
+      },
+      include: { _count: { select: { chunks: true } } }
+    });
+
+    try {
+      await documentQueue.add(
+        "process",
+        { documentId: id.toString() },
+        { jobId: `document-${id}-reprocess-${randomUUID()}` }
+      );
+    } catch (error) {
+      await prisma.document.update({
+        where: { id },
+        data: { title: existing.title, file: existing.file, fileType: existing.fileType, status: existing.status }
+      }).catch(() => undefined);
+      throw error;
+    }
+
+    if (newFilePath) {
+      await unlink(resolveUploadPath(existing.file)).catch(() => undefined);
+    }
+    const { _count, ...doc } = updated;
+    res.status(202).json({
+      ...serializeDocument(doc),
+      chunk_count: _count.chunks,
+      message: "Document update accepted; reprocessing has been queued."
+    });
+  } catch (error) {
+    if (req.file) await unlink(req.file.path).catch(() => undefined);
+    throw error;
+  }
+}
+
+documentsRouter.patch("/:id/", upload.single("file"), async (req, res) => {
+  await updateDocument(req, res, false);
+});
+documentsRouter.put("/:id/", upload.single("file"), async (req, res) => {
+  await updateDocument(req, res, true);
+});
+
 documentsRouter.delete("/:id/", async (req, res) => {
   const id = parseId(req.params.id);
   const doc = await prisma.document.findFirst({ where: { id, userId: req.user!.id } });

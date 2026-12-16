@@ -2,7 +2,6 @@ import { Worker } from "bullmq";
 import { readFile } from "node:fs/promises";
 import { redis } from "../config/redis.js";
 import { prisma } from "../config/prisma.js";
-import { env } from "../config/env.js";
 import { extractPdfPages } from "../ai/pdf.js";
 import { chunkText } from "../ai/chunker.js";
 import { embedText } from "../ai/embeddings.js";

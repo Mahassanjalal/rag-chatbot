@@ -246,7 +246,7 @@ async function loginUser() {
         if (!response.ok) {
 
             authMessage.textContent =
-                data.detail ||
+                data.error || data.detail ||
                 "Invalid username or password.";
 
             return;
@@ -604,7 +604,7 @@ async function sendQuestion() {
                 const error =
                     await response.json();
 
-                errorMessage = error.detail || errorMessage;
+                errorMessage = error.error || error.detail || errorMessage;
             } catch (error) {
                 console.error(error);
 
@@ -699,7 +699,7 @@ function addAIMessage(
                 <ul>
                     ${sources.map(source => `
                         <li>
-                            📄 Document #${source.document_id}
+                            📄 ${escapeHTML(source.document_title || ("Document #" + source.document_id))}
                             — Page ${source.page ?? "N/A"}
                             — Chunk ${source.chunk_index ?? "N/A"}
                         </li>

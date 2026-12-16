@@ -1,0 +1,33 @@
+import express from "express";
+import helmet from "helmet";
+import cors from "cors";
+import morgan from "morgan";
+import rateLimit from "express-rate-limit";
+import path from "node:path";
+import { env } from "./config/env.js";
+import { authRouter } from "./modules/auth/auth.js";
+import { documentsRouter } from "./modules/documents/documents.js";
+import { chatRouter } from "./modules/chat/chat.js";
+import { healthRouter } from "./modules/health/health.js";
+import { evaluationRouter } from "./modules/evaluation/evaluation.js";
+import { errorHandler } from "./middleware/error-handler.js";
+
+export const app = express();
+app.disable("x-powered-by");
+// Set to the exact number of trusted reverse-proxy hops in production (0 disables proxy trust).
+app.set("trust proxy", env.TRUST_PROXY_HOPS);
+app.use(helmet());
+app.use(cors({ origin: env.CORS_ORIGIN.split(",").map(v => v.trim()), credentials: true }));
+app.use(express.json({ limit: "1mb" }));
+app.use(morgan(env.NODE_ENV === "production" ? "combined" : "dev"));
+app.use("/api/auth/", rateLimit({ windowMs: 15 * 60_000, limit: 20, standardHeaders: "draft-8", legacyHeaders: false }));
+app.use("/api/", rateLimit({ windowMs: 60_000, limit: 60, standardHeaders: "draft-8", legacyHeaders: false }));
+app.use("/api/auth/", authRouter);
+app.use("/api/documents/", documentsRouter);
+app.use("/api/chat/", chatRouter);
+app.use("/api/evaluation/", evaluationRouter);
+app.use(healthRouter);
+app.use("/static", express.static(path.resolve("../frontend/static"), { index: false, fallthrough: true }));
+app.get("/", (_req, res) => res.sendFile(path.resolve("../frontend/templates/index.html")));
+app.use((_req, res) => res.status(404).json({ error: "Not found." }));
+app.use(errorHandler);

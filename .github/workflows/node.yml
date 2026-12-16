@@ -1,0 +1,65 @@
+name: Node.js CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    working-directory: backend
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: rag_chatbot_test
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d rag_chatbot_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      NODE_ENV: test
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/rag_chatbot_test?schema=public
+      JWT_SECRET: ci-only-secret-that-is-longer-than-thirty-two-characters
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund --legacy-peer-deps
+      - name: Validate Prisma schema
+        run: npx prisma validate
+      - name: Generate Prisma client
+        run: npx prisma generate
+      - name: Apply and verify database migrations
+        run: |
+          npx prisma migrate deploy
+          npx prisma migrate status
+          npx prisma db pull --print
+      - name: Build TypeScript
+        run: npm run build
+      - name: Run unit tests
+        run: npm test
+      - name: Validate Docker Compose configuration
+        run: |
+          cp ../.env.example ../.env
+          cp .env.example .env
+          docker compose -f ../docker-compose.yml config --quiet
+      - name: Build production Docker image
+        run: docker build -f ../Dockerfile -t rag-chatbot-api:ci ..

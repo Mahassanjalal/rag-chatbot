@@ -54,6 +54,8 @@ jobs:
           npx prisma db pull --print
       - name: Build TypeScript
         run: npm run build
+      - name: Verify migrated database schema
+        run: npm run db:verify-schema
       - name: Run unit tests
         run: npm test
       - name: Validate Docker Compose configuration

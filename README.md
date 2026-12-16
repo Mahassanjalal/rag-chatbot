@@ -64,7 +64,7 @@ docker compose ps
 docker compose logs -f api worker
 ```
 
-The API container runs `prisma migrate deploy` before starting the HTTP server. The worker starts only after the API readiness check succeeds.
+The API container runs `prisma migrate deploy`, then verifies the required legacy Django tables, columns and PostgreSQL types before starting the HTTP server. A schema mismatch stops startup rather than allowing a partially compatible database to serve requests. The worker starts only after the API readiness check succeeds.
 
 - Frontend/API: http://localhost:8000
 - Liveness: http://localhost:8000/health/
@@ -150,7 +150,7 @@ The initial Prisma migration is intentionally additive and idempotent:
 2. Restore the backup into a staging PostgreSQL instance. Never test the first migration against production.
 3. Compare the restored schema with the Django migration history and the models in `backend/prisma/schema.prisma`. Confirm the PK/FK columns are `BIGINT`, the table/column names match, and all expected evaluation tables exist.
 4. Configure `DATABASE_URL` to point at the restored staging database.
-5. Run `npx prisma migrate deploy` from `backend/`. The baseline uses `CREATE TABLE IF NOT EXISTS` so existing Django tables are preserved; review the migration output and then run `npx prisma migrate status`.
+5. Run `npx prisma migrate deploy` from `backend/`, then `npm run db:verify-schema`. The baseline uses `CREATE TABLE IF NOT EXISTS` so existing Django tables are preserved; the verifier checks required columns and types because that SQL alone cannot repair drift. Review the migration output and run `npx prisma migrate status`.
 6. Test legacy DRF-token authentication, existing user login, document listing/download paths, chat history and deletion against staging.
 7. Copy existing media files to the Node upload volume while preserving each database row's relative `file` path. For a local Django `MEDIA_ROOT` directory, start the Compose stack with the staging database configured, then copy its contents into the shared upload volume:
    ```bash
@@ -184,14 +184,14 @@ Do not point the Node service at the old collection until compatibility has been
 
 ## Background ingestion and recovery
 
-Uploads are persisted in PostgreSQL and queued through BullMQ. The worker extracts page text, chunks and embeds it, persists chunk rows, then upserts deterministic chunk IDs into ChromaDB. Failed jobs are retried with exponential backoff and the document status is set to `failed` after a processing failure.
+Uploads are persisted in PostgreSQL and queued through BullMQ. The worker extracts page text, chunks and embeds it, persists chunk rows, then upserts deterministic chunk IDs into ChromaDB. Failed jobs are retried with exponential backoff and the document status is set to `failed` after a processing failure. Workers hold a database-backed processing token, renew a lease while embedding, and fence chunk/vector writes; a periodic recovery loop requeues documents whose lease expires after a worker crash.
 
 PostgreSQL is the source of truth for document/chunk records; ChromaDB is a derived index. If indexing is interrupted, keep the source file and SQL rows, inspect the BullMQ failure, then requeue/reprocess the document. Do not delete the old vector collection as part of routine recovery.
 
 ## Known limitations
 
 - OCR is not implemented. Image-only/scanned PDFs fail with an explicit extraction error.
-- The evaluation endpoint is a lightweight keyword/retrieval metric, not a complete RAGAS or DeepEval evaluation suite.
+- The evaluation endpoint reports keyword coverage, retrieval keyword coverage, normalized answer exact match and lexical token F1. Token F1 is not a semantic metric and this is not a complete RAGAS or DeepEval evaluation suite.
 - JWT logout is stateless as described above.
 - Existing document media paths must be copied and validated during migration.
 - Source references include document titles, document IDs, page numbers, chunk indexes and distances. Quoted evidence snippets are not currently returned to the frontend.

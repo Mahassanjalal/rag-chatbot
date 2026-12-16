@@ -2,7 +2,7 @@ services:
   api:
     build: .
     container_name: rag-api
-    command: ["sh", "-c", "npx prisma migrate deploy && npm start"]
+    command: ["sh", "-c", "npx prisma migrate deploy && npm run db:verify-schema && npm start"]
     ports:
       - "${PORT:-8000}:8000"
     env_file:

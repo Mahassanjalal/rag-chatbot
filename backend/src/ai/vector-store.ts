@@ -26,9 +26,12 @@ export async function addVectors(vectors: VectorRecord[]) {
   });
 }
 
-export async function deleteDocumentVectors(documentId: string) {
+export async function deleteDocumentVectors(documentId: string, processingToken?: string) {
   const c = await collection();
-  await c.delete({ where: { document_id: documentId } });
+  const where = processingToken
+    ? { $and: [{ document_id: documentId }, { processing_token: processingToken }] }
+    : { document_id: documentId };
+  await c.delete({ where: where as any });
 }
 
 export async function searchVectors(embedding: number[], userId: string, topK: number) {

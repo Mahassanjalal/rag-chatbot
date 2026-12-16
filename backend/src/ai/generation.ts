@@ -5,7 +5,7 @@ import { embedText } from "./embeddings.js";
 import { searchVectors } from "./vector-store.js";
 
 const ai = env.GEMINI_API_KEY ? new GoogleGenAI({ apiKey: env.GEMINI_API_KEY }) : undefined;
-export async function generateAnswer(question: string, userId: number) {
+export async function generateAnswer(question: string, userId: string) {
   let result: Awaited<ReturnType<typeof searchVectors>>;
   try {
     const queryEmbedding = await embedText(question);

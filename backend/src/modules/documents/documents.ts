@@ -97,6 +97,7 @@ async function updateDocument(req: import("express").Request, res: import("expre
   if (!existing) throw new AppError("Document not found.", 404);
 
   let newFilePath: string | undefined;
+  let preserveUploadedFile = false;
   try {
     const titleInput = req.body?.title === undefined
       ? undefined
@@ -116,15 +117,23 @@ async function updateDocument(req: import("express").Request, res: import("expre
       newFilePath = path.basename(req.file.path);
     }
 
-    const updated = await prisma.document.update({
-      where: { id },
+    const update = await prisma.document.updateMany({
+      where: { id, userId: req.user!.id, status: { in: ["pending", "processed", "failed"] } },
       data: {
         ...(titleInput === undefined ? {} : { title: titleInput }),
         ...(newFilePath === undefined ? {} : { file: newFilePath, fileType: "pdf" }),
         status: "pending"
-      },
+      }
+    });
+    if (update.count === 0) {
+      throw new AppError("Document is currently being processed or deleted. Retry the update later.", 409, "DOCUMENT_BUSY");
+    }
+
+    const updated = await prisma.document.findUnique({
+      where: { id },
       include: { _count: { select: { chunks: true } } }
     });
+    if (!updated) throw new AppError("Document not found.", 404);
 
     try {
       await documentQueue.add(
@@ -133,10 +142,12 @@ async function updateDocument(req: import("express").Request, res: import("expre
         { jobId: `document-${id}-reprocess-${randomUUID()}` }
       );
     } catch (error) {
-      await prisma.document.update({
-        where: { id },
+      const rollback = await prisma.document.updateMany({
+        where: { id, status: "pending" },
         data: { title: existing.title, file: existing.file, fileType: existing.fileType, status: existing.status }
-      }).catch(() => undefined);
+      }).catch(() => ({ count: 0 }));
+      // An already queued worker may have claimed the new file before the queue call failed.
+      if (rollback.count === 0 && req.file) preserveUploadedFile = true;
       throw error;
     }
 
@@ -150,7 +161,7 @@ async function updateDocument(req: import("express").Request, res: import("expre
       message: "Document update accepted; reprocessing has been queued."
     });
   } catch (error) {
-    if (req.file) await unlink(req.file.path).catch(() => undefined);
+    if (req.file && !preserveUploadedFile) await unlink(req.file.path).catch(() => undefined);
     throw error;
   }
 }

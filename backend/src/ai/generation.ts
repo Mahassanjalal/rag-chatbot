@@ -38,7 +38,7 @@ export async function generateAnswer(question: string, userId: string) {
       answer: response.text ?? "I could not generate an answer.",
       sources: chunks.map(chunk => ({
         document_id: serializeId(BigInt(String(chunk.metadata.document_id))),
-        document_title: String(chunk.metadata.document_title ?? `Document #${Number(chunk.metadata.document_id)}`),
+        document_title: String(chunk.metadata.document_title ?? `Document #${String(chunk.metadata.document_id)}`),
         page: Number(chunk.metadata.page),
         chunk_index: Number(chunk.metadata.chunk_index),
         distance: chunk.distance

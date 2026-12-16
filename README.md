@@ -190,7 +190,7 @@ PostgreSQL is the source of truth for document/chunk records; ChromaDB is a deri
 - The evaluation endpoint is a lightweight keyword/retrieval metric, not a complete RAGAS or DeepEval evaluation suite.
 - JWT logout is stateless as described above.
 - Existing document media paths must be copied and validated during migration.
-- The current API returns source document IDs, page numbers, chunk indexes and distances; richer quoted evidence/document titles require a coordinated frontend response-contract enhancement.
+- Source references include document titles, document IDs, page numbers, chunk indexes and distances. Quoted evidence snippets are not currently returned to the frontend.
 
 ## Security and operations
 

@@ -48,7 +48,7 @@ const worker = new Worker("document-processing", async job => {
     }
     await prisma.document.update({ where: { id: documentId }, data: { status: "processed" } });
   } catch (error) {
-    await deleteDocumentVectors(Number(documentId)).catch(() => undefined);
+    await deleteDocumentVectors(documentId.toString()).catch(() => undefined);
     await prisma.document.update({ where: { id: documentId }, data: { status: "failed" } }).catch(() => undefined);
     throw error;
   }

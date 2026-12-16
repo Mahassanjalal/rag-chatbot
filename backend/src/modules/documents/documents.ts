@@ -157,7 +157,7 @@ documentsRouter.delete("/:id/", async (req, res) => {
   const id = parseId(req.params.id);
   const doc = await prisma.document.findFirst({ where: { id, userId: req.user!.id } });
   if (!doc) throw new AppError("Document not found.", 404);
-  await deleteDocumentVectors(Number(id));
+  await deleteDocumentVectors(id.toString());
   await prisma.document.delete({ where: { id } });
   await removeStoredFile(doc.file);
   res.status(204).end();

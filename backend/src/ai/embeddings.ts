@@ -1,10 +1,10 @@
-import { pipeline, type FeatureExtractionPipeline } from "@huggingface/transformers";
+import { pipeline } from "@huggingface/transformers";
 import { env } from "../config/env.js";
 
-let extractor: FeatureExtractionPipeline | undefined;
+let extractor: any;
 async function getExtractor() {
-  // This model must produce the same vector dimension and compatible embedding space as the indexed collection.
-  extractor ??= await pipeline("feature-extraction", env.EMBEDDING_MODEL, { dtype: "fp32" }) as FeatureExtractionPipeline;
+  // Verify this model's ONNX output, tokenizer, pooling and normalization before indexing.
+  extractor ??= await pipeline("feature-extraction", env.EMBEDDING_MODEL, { dtype: "fp32" });
   return extractor;
 }
 export async function embedText(text: string): Promise<number[]> {

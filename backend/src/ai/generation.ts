@@ -35,7 +35,7 @@ export async function generateAnswer(question: string, userId: number) {
         chunk_index: Number(chunk.metadata.chunk_index),
         distance: chunk.distance
       })),
-      retrievedContext: chunks.map(chunk => chunk.content).join("\\n\\n")
+      retrievedContext: chunks.map(chunk => chunk.content).join("\n\n")
     };
   } catch (error) {
     console.error("Gemini request failed", error);

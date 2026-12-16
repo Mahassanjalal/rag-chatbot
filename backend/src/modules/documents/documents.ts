@@ -77,6 +77,7 @@ documentsRouter.post("/", upload.single("file"), async (req, res) => {
   } catch (error) {
     if (createdDocumentId !== undefined) {
       await prisma.document.delete({ where: { id: createdDocumentId } }).catch(() => undefined);
+      await deleteDocumentVectors(createdDocumentId.toString()).catch(() => undefined);
     }
     await unlink(req.file.path).catch(() => undefined);
     throw error;

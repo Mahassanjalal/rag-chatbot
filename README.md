@@ -157,7 +157,7 @@ The initial Prisma migration is intentionally additive and idempotent:
    docker compose exec -u root api chown -R node:node /app/backend/storage
    ```
    This preserves paths such as `documents/report.pdf` and grants the non-root API/worker user access. Confirm that every stored path resolves before switching traffic.
-8. Rebuild the vector index into the new `document_chunks_v2` collection. The repository includes a paginated reindex command:
+8. Rebuild the vector index into the new `document_chunks_v3` collection. The repository includes a paginated reindex command:
    ```bash
    docker compose exec api npm run reindex:documents -- --dry-run
    docker compose exec api npm run reindex:documents
@@ -171,7 +171,7 @@ The initial Prisma migration is intentionally additive and idempotent:
 
 The legacy Python service used FastEmbed with `snowflake/snowflake-arctic-embed-xs`. The Node implementation uses the model's documented Transformers.js inference contract: CLS pooling, normalized 384-dimensional vectors, and the query-only prefix `Represent this sentence for searching relevant passages: `. Document chunks are embedded without the query prefix. Model files are cached under `UPLOAD_DIR/model-cache` on the persistent upload volume so containers do not need to download the model on every restart.
 
-The Node API defaults to a separate Chroma collection, `document_chunks_v2`. Keep the old collection intact. Reprocess and re-embed documents into the new collection, then compare:
+The Node API defaults to a separate Chroma collection, `document_chunks_v3`. Keep the old collection intact. Reprocess and re-embed documents into the new collection, then compare:
 - Total indexed chunks against SQL `documents_documentchunk`.
 - Per-user retrieval isolation.
 - Top-k relevance on a representative question set.

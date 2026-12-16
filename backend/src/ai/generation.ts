@@ -1,6 +1,7 @@
 import { GoogleGenAI } from "@google/genai";
 import { env } from "../config/env.js";
 import { AppError } from "../shared/errors.js";
+import { serializeId } from "../shared/serialize-id.js";
 import { embedText } from "./embeddings.js";
 import { searchVectors } from "./vector-store.js";
 
@@ -36,7 +37,7 @@ export async function generateAnswer(question: string, userId: string) {
     return {
       answer: response.text ?? "I could not generate an answer.",
       sources: chunks.map(chunk => ({
-        document_id: String(chunk.metadata.document_id),
+        document_id: serializeId(BigInt(String(chunk.metadata.document_id))),
         document_title: String(chunk.metadata.document_title ?? `Document #${Number(chunk.metadata.document_id)}`),
         page: Number(chunk.metadata.page),
         chunk_index: Number(chunk.metadata.chunk_index),

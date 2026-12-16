@@ -164,10 +164,29 @@ documentsRouter.put("/:id/", upload.single("file"), async (req, res) => {
 
 documentsRouter.delete("/:id/", async (req, res) => {
   const id = parseId(req.params.id);
-  const doc = await prisma.document.findFirst({ where: { id, userId: req.user!.id } });
+  const claim = await prisma.document.updateMany({
+    where: { id, userId: req.user!.id, status: { in: ["pending", "processed", "failed"] } },
+    data: { status: "deleting" }
+  });
+  if (claim.count === 0) {
+    const exists = await prisma.document.findFirst({ where: { id, userId: req.user!.id }, select: { id: true } });
+    if (!exists) throw new AppError("Document not found.", 404);
+    throw new AppError("Document is currently being processed. Retry deletion when processing finishes.", 409, "DOCUMENT_BUSY");
+  }
+
+  const doc = await prisma.document.findUnique({ where: { id } });
   if (!doc) throw new AppError("Document not found.", 404);
-  await deleteDocumentVectors(id.toString());
-  await prisma.document.delete({ where: { id } });
-  await removeStoredFile(doc.file);
-  res.status(204).end();
+  try {
+    // The deleting state prevents a queued worker from claiming this document.
+    await deleteDocumentVectors(id.toString());
+    await prisma.document.delete({ where: { id } });
+    await removeStoredFile(doc.file);
+    res.status(204).end();
+  } catch (error) {
+    await prisma.document.updateMany({
+      where: { id, status: "deleting" },
+      data: { status: doc.status }
+    }).catch(() => undefined);
+    throw error;
+  }
 });

@@ -35,7 +35,13 @@ async function main() {
       }
 
       const claim = await prisma.document.updateMany({
-        where: { id: document.id, status: { in: ["pending", "processed", "failed"] } },
+        where: {
+          id: document.id,
+          OR: [
+            { status: { in: ["pending", "processed", "failed"] } },
+            { status: "processing", updatedAt: { lt: new Date(Date.now() - 30 * 60_000) } }
+          ]
+        },
         data: { status: "pending" }
       });
       if (claim.count === 0) {

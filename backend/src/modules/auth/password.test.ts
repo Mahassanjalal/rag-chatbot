@@ -33,7 +33,7 @@ describe("verifyAndUpgradePassword", () => {
   it("keeps long legacy PBKDF2 passwords on PBKDF2 instead of truncating them during bcrypt upgrade", async () => {
     const candidate = "x".repeat(80);
     const digest = pbkdf2Sync(candidate, "long-password-salt", 120_000, 32, "sha256").toString("base64");
-    const stored = `pbkdf2_sha256$120000$long-password-salt${digest}`;
+    const stored = `pbkdf2_sha256$120000$long-password-salt$${digest}`;
     let upgraded = false;
 
     const valid = await verifyAndUpgradePassword(stored, candidate, async () => { upgraded = true; });

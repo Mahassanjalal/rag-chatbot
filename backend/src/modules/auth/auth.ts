@@ -17,7 +17,7 @@ function issueToken(userId: bigint) { return jwt.sign({ sub: userId.toString() }
 authRouter.post("/register/", async (req, res) => {
   const input = registration.parse(req.body);
   const existing = await prisma.user.findFirst({ where: { username: input.username } });
-  if (existing) throw new AppError("Username or email already exists.", 409, "ACCOUNT_EXISTS");
+  if (existing) throw new AppError("Username already exists.", 409, "ACCOUNT_EXISTS");
   const user = await prisma.user.create({ data: { username: input.username, email: input.email, password: await bcrypt.hash(input.password, 12) } });
   res.status(201).json({ message: "Registration successful.", token: issueToken(user.id), user: publicUser(user) });
 });

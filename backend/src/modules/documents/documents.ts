@@ -1,6 +1,6 @@
 import { Router } from "express";
 import multer from "multer";
-import { mkdir, readFile, unlink } from "node:fs/promises";
+import { access, mkdir, readFile, unlink } from "node:fs/promises";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
@@ -39,7 +39,7 @@ const parseId = (raw: string): bigint => {
 const serializeDocument = (doc: any) => ({
   id: serializeId(doc.id),
   title: doc.title,
-  file: doc.file,
+  file: `/api/documents/${doc.id}/file/`,
   file_type: doc.fileType,
   status: doc.status,
   created_at: doc.createdAt,
@@ -83,6 +83,24 @@ documentsRouter.post("/", upload.single("file"), async (req, res) => {
     throw error;
   }
 });
+documentsRouter.get("/:id/file/", async (req, res, next) => {
+  const id = parseId(req.params.id);
+  const doc = await prisma.document.findFirst({ where: { id, userId: req.user!.id } });
+  if (!doc) throw new AppError("Document not found.", 404);
+
+  const filePath = resolveUploadPath(doc.file);
+  try {
+    await access(filePath);
+  } catch {
+    throw new AppError("Stored document file was not found.", 404, "DOCUMENT_FILE_NOT_FOUND");
+  }
+
+  const downloadName = `${doc.title.replace(/[^\\p{L}\\p{N}._-]+/gu, "_")}.pdf`;
+  res.download(filePath, downloadName, error => {
+    if (error && !res.headersSent) next(error);
+  });
+});
+
 documentsRouter.get("/:id/", async (req, res) => {
   const id = parseId(req.params.id);
   const doc = await prisma.document.findFirst({

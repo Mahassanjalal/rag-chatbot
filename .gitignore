@@ -1,37 +1,27 @@
-# Environment
+# Secrets
 .env
 .env.*
-
-# Python
+!.env.example
+backend/.env
+backend/node_modules/
+backend/dist/
+backend/storage/
+backend/.cache/
+# Node
+node_modules/
+npm-debug.log*
+# Python legacy artifacts during cutover
 __pycache__/
 *.py[cod]
-*.pyo
-
-# Virtual environment
-venv/
 .venv/
-
-# Django
-db.sqlite3
-*.log
-
-# Media
+venv/
+# Local data
 media/
-
-# ChromaDB
+staticfiles/
 vectorstore/
-
-# Vectorstore backup
-vectorstore-backup.tar.gz
-
-# IDE
+fastembed_cache/
+# IDE / OS
 .vscode/
 .idea/
-
-# OS
 .DS_Store
 Thumbs.db
-
-
-fastembed_cache/
-vectorstore_old/

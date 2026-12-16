@@ -18,6 +18,7 @@ app.use(helmet());
 app.use(cors({ origin: env.CORS_ORIGIN.split(",").map(v => v.trim()), credentials: true }));
 app.use(express.json({ limit: "1mb" }));
 app.use(morgan(env.NODE_ENV === "production" ? "combined" : "dev"));
+app.use("/api/auth/", rateLimit({ windowMs: 15 * 60_000, limit: 20, standardHeaders: "draft-8", legacyHeaders: false }));
 app.use("/api/", rateLimit({ windowMs: 60_000, limit: 60, standardHeaders: "draft-8", legacyHeaders: false }));
 app.use("/api/auth/", authRouter);
 app.use("/api/documents/", documentsRouter);

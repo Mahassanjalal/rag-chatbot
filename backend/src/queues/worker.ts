@@ -43,7 +43,7 @@ const worker = new Worker("document-processing", async job => {
     for (const chunk of chunks) {
       const item = staged[chunk.chunkIndex]!;
       await addVector(chunk.id.toString(), chunk.content, item.embedding, {
-        user_id: Number(doc.userId), document_id: Number(documentId), page: item.page, chunk_index: item.index
+        user_id: Number(doc.userId), document_id: Number(documentId), document_title: doc.title, page: item.page, chunk_index: item.index
       });
     }
     await prisma.document.update({ where: { id: documentId }, data: { status: "processed" } });

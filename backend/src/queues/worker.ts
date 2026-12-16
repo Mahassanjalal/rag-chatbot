@@ -12,9 +12,14 @@ const worker = new Worker("document-processing", async job => {
   const rawId = String(job.data.documentId);
   if (!/^\d+$/.test(rawId)) throw new Error("Invalid document id in queue payload.");
   const documentId = BigInt(rawId);
+  // Claim only eligible states. This prevents duplicate jobs and races with a delete request.
+  const claim = await prisma.document.updateMany({
+    where: { id: documentId, status: { in: ["pending", "processed", "failed"] } },
+    data: { status: "processing" }
+  });
+  if (claim.count === 0) return;
   const doc = await prisma.document.findUnique({ where: { id: documentId } });
   if (!doc) return;
-  await prisma.document.update({ where: { id: documentId }, data: { status: "processing" } });
   try {
     const bytes = await readFile(resolveUploadPath(doc.file));
     const pages = await extractPdfPages(bytes);

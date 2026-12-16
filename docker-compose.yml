@@ -25,7 +25,7 @@ services:
   worker:
     build: .
     container_name: rag-worker
-    command: sh -c "npx prisma generate && npm run dev -- --worker"
+    command: sh -c "npx prisma generate && npx tsx src/queues/worker.ts"
     working_dir: /app/backend
     env_file:
       - ./backend/.env

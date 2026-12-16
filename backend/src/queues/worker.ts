@@ -52,7 +52,7 @@ const worker = new Worker("document-processing", async job => {
     await prisma.document.update({ where: { id: documentId }, data: { status: "failed" } }).catch(() => undefined);
     throw error;
   }
-}, { connection: redis, concurrency: 2 });
+}, { connection: redis, concurrency: 1 });
 
 worker.on("failed", (job, error) => console.error("Document job failed", job?.id, error));
 worker.on("error", error => console.error("Document worker error", error));

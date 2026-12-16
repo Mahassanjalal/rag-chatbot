@@ -36,6 +36,13 @@ const parseId = (raw: string): bigint => {
   return BigInt(raw);
 };
 const serializeDocument = (doc: any) => ({ ...doc, id: Number(doc.id), userId: Number(doc.userId) });
+async function removeStoredFile(storedPath: string) {
+  try {
+    await unlink(resolveUploadPath(storedPath));
+  } catch {
+    // The database row is authoritative; a missing/invalid legacy file must not undo a successful delete/update.
+  }
+}
 
 documentsRouter.use(requireAuth);
 documentsRouter.get("/", async (req, res) => {
@@ -125,7 +132,7 @@ async function updateDocument(req: import("express").Request, res: import("expre
     }
 
     if (newFilePath) {
-      await unlink(resolveUploadPath(existing.file)).catch(() => undefined);
+      await removeStoredFile(existing.file);
     }
     const { _count, ...doc } = updated;
     res.status(202).json({
@@ -152,6 +159,6 @@ documentsRouter.delete("/:id/", async (req, res) => {
   if (!doc) throw new AppError("Document not found.", 404);
   await deleteDocumentVectors(Number(id));
   await prisma.document.delete({ where: { id } });
-  await unlink(resolveUploadPath(doc.file)).catch(() => undefined);
+  await removeStoredFile(doc.file);
   res.status(204).end();
 });

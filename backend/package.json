@@ -15,7 +15,9 @@
     "test:watch": "vitest",
     "reindex:documents": "node dist/scripts/reindex-documents.js",
     "reindex:documents:dev": "tsx src/scripts/reindex-documents.ts",
-    "db:verify-schema": "node dist/scripts/verify-schema.js"
+    "db:verify-schema": "node dist/scripts/verify-schema.js",
+    "test:integration": "vitest run src/integration",
+    "db:rehearse-migration": "node dist/scripts/rehearse-migration.js"
   },
   "dependencies": {
     "@google/genai": "^1.30.0",
